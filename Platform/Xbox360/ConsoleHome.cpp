@@ -1470,6 +1470,7 @@ std::vector<ConsoleHome::ContextAction> ConsoleHome::ContextActions()const{
     if(smbUi_!=SmbClosed||smbConfirm_)return a;
 #endif
     if(appearanceEditor_){
+        if(resourcesOpen_)return a;
         if(!layoutPreview_){add("Previa da Home",Search);add("Salvar configuracoes",Refresh);add("Restaurar categoria",Favorite);}
     }else if(luaPage_){
         if(luaRepoPage_){add("Sincronizar manifesto HTTPS",Search);add("Recarregar catalogo local",Refresh);}
@@ -1709,6 +1710,7 @@ std::string ConsoleHome::RemoteSnapshot(bool playback)const{
     out+="]}";return out;
 }
 bool ConsoleHome::RemoteAllowed(Key key)const{
+    if(appearanceEditor_&&resourcesOpen_)return false;
     const bool direction=key==Left||key==Right||key==Up||key==Down;
     const bool paging=key==PageUp||key==PageDown;
     // Remote never confirms editors, native social calls, destructive actions,
@@ -1744,6 +1746,7 @@ bool ConsoleHome::RemoteAllowed(Key key)const{
     return false;
 }
 std::string ConsoleHome::Press(Key key) {
+    if(key==GlobalGuide||key==Context)resourceConfirm_=false;
     if(key==GlobalGuide){contextOpen_=false;contextActions_.clear();ToggleGlobalGuide();return "";}
     if(key==Context){
         if(contextOpen_){contextOpen_=false;contextActions_.clear();return "";}
@@ -5215,7 +5218,7 @@ void ConsoleHome::Draw(HomeCanvas& c,const std::string& clock,int64_t now) const
         "A Detalhes | X Downloads | B Voltar | Y Atualizar | BACK Fontes";
         InfinityButtons::Strip(c,45,674,commands,19,White,1190);return;
     }
-    if(appearanceEditor_&&!libraryPathsPage_){InfinityButtons::Strip(c,45,674,layoutPreview_?"B Voltar da previa":"A Alterar | B Voltar | X Padrao | Y Salvar | LB/RB Categoria | BACK Previa | L3 Guia",16,White,1190);return;}
+    if(appearanceEditor_&&!libraryPathsPage_){InfinityButtons::Strip(c,45,674,resourcesOpen_?"A Alterar | B Voltar | LB/RB Categoria | Y Recarregar":layoutPreview_?"B Voltar da previa":"A Alterar | B Voltar | X Padrao | Y Salvar | LB/RB Categoria | BACK Previa | L3 Guia",16,White,1190);return;}
     if(homeEditing_){InfinityButtons::Strip(c,45,674,"X Restaurar | Y Salvar | B Cancelar",19,White,1190);return;}
     if(importPreview_){InfinityButtons::Strip(c,45,674,"A Importar | B Cancelar",19,White,1190);return;}
     if(luaPage_){
@@ -5694,8 +5697,128 @@ void ConsoleHome::DrawAchievements(HomeCanvas& c)const{
 }
 
 namespace {
+struct Resource {
+    const char *name,*key;
+    unsigned ordinal=0;
+    const char* dependency=nullptr;
+    std::string File(const std::string& dir)const{return dir+"enable-"+key+".txt";}
+    std::string Token()const{
+        std::string token=std::string(key)=="ftp"?"ENABLE-FTP-LAN":std::string("ENABLE-")+key;
+        for(char& c:token)if(c>='a'&&c<='z')c-=32;
+        return token;
+    }
+    bool Available()const{
+#if !defined(INFINITY_EXPERIMENTAL_SMB_MENU)
+        if(std::string(key)=="smb-session")return false;
+#endif
+#if !defined(INFINITY_MENU_FFMPEG)
+        if(std::string(key)=="dashboard-remote"||std::string(key)=="remote-store"||std::string(key)=="iptv-1080p")return false;
+#endif
+#if !defined(INFINITY_XSDK_HTTPS)
+        if(std::string(key)=="https-store"||std::string(key)=="store-install"||std::string(key)=="xboxunity")return false;
+#endif
+#if !defined(INFINITY_STORE_ZIP)
+        if(std::string(key)=="dashboard-update")return false;
+#endif
+#if !defined(INFINITY_DISC_INSTALL)
+        if(std::string(key)=="dvd-install")return false;
+#endif
+#if defined(__XSDK__)
+        if(ordinal){
+            HANDLE module=0;void* address=nullptr;
+            if(XexGetModuleHandle("xam.xex",&module)!=0||!module||
+               XexGetProcedureAddress(module,ordinal,&address)!=0||!address)return false;
+            if(ordinal==0x2ef&&(XexGetProcedureAddress(module,0x2f4,&address)!=0||!address))return false;
+        }
+        return true;
+#else
+        return !ordinal&&std::string(key).find("native-")!=0;
+#endif
+    }
+};
+struct ResourceGroup {const char* name;Resource items[6];};
+const ResourceGroup resources[]={
+    {"Biblioteca",{{"Backup de conteudo","content-backup"},{"Importar pacotes","package-import"},
+        {"Instalar conteudo","content-install"},{"Instalar DVD","dvd-install"},{"Abrir GOD / XBLA","package-launch",0x269},{"Abrir XEX","xex-launch"}}},
+    {"Sistema e loja",{{"Escrita em arquivos","file-writes"},{"Loja HTTPS","https-store"},{"Instalar da loja","store-install",0,"https-store"},
+        {"Capas XboxUnity","xboxunity"},{"Atualizar dashboard","dashboard-update",0,"file-writes"},{"Diagnostico do controle","input-diagnostics"}}},
+    {"Rede local",{{"Servidor FTP","ftp"},{"Upload FTP","ftp-upload",0,"ftp"},{"Upload ate 512 MB","ftp-large-upload",0,"ftp-upload"},
+        {"Controle Android","dashboard-remote"},{"Loja pelo Android","remote-store",0,"dashboard-remote"},{"Compartilhamentos SMB","smb-session"}}},
+    {"Perfil e amigos",{{"Gamerpic","native-gamerpic",0x2f5},{"Lista de amigos","native-friend-roster",0x1f4},
+        {"Atualizar amigos","native-friend-auto",0x1f4,"native-friend-roster"},{"Permissoes","native-privileges",0x212},
+        {"Eventos sociais","native-social-events"},{"Interface social","native-social-ui",0x2c4}}},
+    {"Avatar",{{"Retrato","native-avatar-portrait",0x2f5},{"Corpo inteiro","native-avatar-body",0x2ef},
+        {"Atualizar avatar","native-avatar-auto",0x2ef,"native-avatar-body"},{"Manifesto","native-avatar-manifest",0x5de},
+        {"Memoria de recursos","native-avatar-assets",0x5e0},{"Editor","native-avatar-editor",0x7db,"native-social-ui"}}},
+    {"Midia e sessao",{{"Reproducao IPTV","iptv-playback"},{"Entrada Full HD","iptv-1080p",0,"iptv-playback"},
+        {"Sessao continua","continuous-session"},{"Party","native-party-ui",0x305,"native-social-ui"},{nullptr,nullptr},{nullptr,nullptr}}}
+};
+constexpr unsigned resourceGroups=sizeof(resources)/sizeof(resources[0]);
+}
+void ConsoleHome::LoadResources(){
+    resourceConfirm_=false;
+    for(unsigned i=0;i<6;++i){
+        const auto& r=resources[resourceGroup_].items[i];
+        if(!r.name)break;
+        resourceEnabled_[i]=TvPreferences::Read(r.File(dir_))==r.Token();
+        resourceAvailable_[i]=r.Available();
+    }
+}
+void ConsoleHome::PressResources(Key key){
+    const auto& rows=resources[resourceGroup_].items;
+    unsigned count=0;while(count<6&&rows[count].name)++count;
+    notice_.clear();
+    if(key==Accept){
+        const auto& r=rows[resourceRow_];
+        const bool enable=!resourceEnabled_[resourceRow_];
+        if(enable&&!resourceAvailable_[resourceRow_]){notice_="Recurso ausente nesta build ou no XAM.";return;}
+        if(enable&&std::string(r.key)=="remote-store"&&TvPreferences::Read(dir_+"enable-https-store.txt")!="ENABLE-HTTPS-STORE"){
+            resourceConfirm_=false;notice_="Ative primeiro: Loja HTTPS";return;
+        }
+        if(enable&&r.dependency){
+            for(const auto& group:resources)for(const auto& dep:group.items)
+                if(dep.key&&std::string(dep.key)==r.dependency&&TvPreferences::Read(dep.File(dir_))!=dep.Token()){
+                    resourceConfirm_=false;notice_=std::string("Ative primeiro: ")+dep.name;return;
+                }
+        }
+        if(!resourceConfirm_){resourceConfirm_=true;return;}
+        const bool ok=TvPreferences::Write(r.File(dir_),enable?r.Token():"DISABLED");
+        LoadResources();
+        notice_=ok&&resourceEnabled_[resourceRow_]==enable?"Salvo. Reinicie a dash para aplicar.":"Falha ao salvar recurso.";
+        return;
+    }
+    if(key==Back&&!resourceConfirm_)resourcesOpen_=false;
+    resourceConfirm_=false;
+    if(key==Up||key==Down)resourceRow_=(resourceRow_+(key==Down?1:count-1))%count;
+    if(key==PageUp||key==PageDown){
+        resourceGroup_=(resourceGroup_+(key==PageDown?1:resourceGroups-1))%resourceGroups;
+        resourceRow_=0;LoadResources();
+    }
+    if(key==Refresh)LoadResources();
+}
+void ConsoleHome::DrawResources(HomeCanvas& c)const{
+    c.TextFit(48,82,"Recursos",36,White,600);
+    c.TextFit(48,139,"Preferencias locais. Recursos XAM experimentais dependem do perfil e do console.",18,Muted,1170);
+    for(unsigned i=0;i<resourceGroups;++i){
+        const int y=190+i*63;
+        c.SeriesTile(48,y,315,55,i==resourceGroup_);
+        c.TextFit(66,y+15,resources[i].name,19,White,275);
+    }
+    for(unsigned i=0;i<6;++i){
+        const auto& r=resources[resourceGroup_].items[i];if(!r.name)break;
+        const int y=190+i*63;
+        c.SeriesTile(385,y,840,55,i==resourceRow_);
+        c.TextFit(405,y+15,r.name,20,White,465);
+        c.TextFit(880,y+15,resourceEnabled_[i]?(resourceAvailable_[i]?"Habilitado":"Salvo / indisponivel"):
+            (resourceAvailable_[i]?"Desabilitado":"Indisponivel"),18,resourceAvailable_[i]?Lime:Muted,320);
+    }
+    c.TextFit(48,590,resourceConfirm_?(resourceEnabled_[resourceRow_]?"A confirma desativacao | B cancela":"A confirma ativacao | B cancela"):
+        "LB/RB muda a categoria. A altera o recurso selecionado.",19,Lime,1170);
+}
+
+namespace {
 enum SettingOption { StTheme, StBackground, StDim, StLayout, StArtwork, StGrid, StPaths,
-    StLanguage, StUtc, StCity, StMargin, StIdle, StGlass, StAnimation, StStorage, StNetwork, StPlugins, StPower };
+    StLanguage, StUtc, StCity, StMargin, StIdle, StGlass, StAnimation, StStorage, StNetwork, StPlugins, StPower, StResources };
 struct SettingRow { SettingOption id; const char* name; const char* help; };
 const SettingRow SettingsRows[]={
     {StTheme,"Tema e paleta","Escolha a identidade visual da dashboard."},
@@ -5715,7 +5838,8 @@ const SettingRow SettingsRows[]={
     {StStorage,"Armazenamento","Abra a central de discos e espaco livre."},
     {StNetwork,"Rede e FTP","Abra os ajustes e diagnosticos de rede existentes."},
     {StPlugins,"Plugins e scripts Lua","Abra a central de extensoes; BACK > Scripts Lua."},
-    {StPower,"Energia do console","Abra o painel de energia; nenhuma acao automatica."}
+    {StPower,"Energia do console","Abra o painel de energia; nenhuma acao automatica."},
+    {StResources,"Recursos","Configure biblioteca, rede, IPTV, perfil e servicos do Xbox."}
 };
 struct SettingGroup { const char* name; unsigned count; int icon; SettingOption rows[6]; };
 const SettingGroup SettingsGroups[]={
@@ -5723,7 +5847,7 @@ const SettingGroup SettingsGroups[]={
     {"Biblioteca",3,23,{StArtwork,StGrid,StPaths}},
     {"Idioma e relogio",3,20,{StLanguage,StUtc,StCity}},
     {"Tela",2,46,{StMargin,StIdle}},
-    {"Sistema",1,14,{StStorage}},
+    {"Sistema",2,14,{StStorage,StResources}},
     {"Rede",1,7,{StNetwork}},
     {"Plugins e scripts",1,42,{StPlugins}},
     {"Energia e comportamento",1,11,{StPower}}
@@ -5731,6 +5855,7 @@ const SettingGroup SettingsGroups[]={
 constexpr unsigned SettingsGroupCount=sizeof(SettingsGroups)/sizeof(SettingsGroups[0]);
 }
 void ConsoleHome::OpenSettings(bool returnHome){
+    resourcesOpen_=false;
     section_=System;systemTab_=7;page_=Details;
     saveCenter_=false;achievementsPage_=false;powerPage_=false;powerConfirm_.Cancel();
     appearanceDraft_=appearance_;clockDraft_=clockSettings_;themeDraft_=theme_;
@@ -5750,6 +5875,7 @@ bool ConsoleHome::SettingsDirty()const{
         languageDraft_!=language_||idleDraft_!=idleMinutes_||safeAreaDraft_!=safeArea_;
 }
 void ConsoleHome::PressAppearance(Key key){
+    if(resourcesOpen_){PressResources(key);return;}
     if(layoutPreview_){if(key==Back||key==Search)layoutPreview_=false;return;}
     if(key==Back){
         if(SettingsDirty()&&notice_!="Alteracoes nao salvas. B descarta; Y salva."){
@@ -5790,6 +5916,7 @@ void ConsoleHome::PressAppearance(Key key){
             default:
                 if(key!=Accept)return;
                 if(SettingsDirty()){notice_="Salve com Y antes de abrir outro painel.";return;}
+                if(id==StResources){resourcesOpen_=true;resourceGroup_=resourceRow_=0;LoadResources();return;}
                 if(id==StPaths){OpenLibraryPaths();return;}
                 appearanceEditor_=false;settingsChild_=true;
                 if(id==StPower){powerPage_=true;powerConfirm_=ConsolePower::Confirmation();return;}
@@ -5825,6 +5952,7 @@ void ConsoleHome::PressAppearance(Key key){
     }
 }
 void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
+    if(resourcesOpen_){DrawResources(c);return;}
     InfinityIcons::Draw(c,10,45,90,33,Lime);
     c.TextFit(89,80,c.Tr("Configuracoes"),38,White,520);
     c.TextFit(48,128,c.Tr("Personalize a dashboard"),18,Muted,490);
@@ -5848,7 +5976,7 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
         c.Tr(AppearanceSettings::ArtworkName(appearanceDraft_.artwork)),c.Tr(GameGrid::Name(gridDraft_)),"",
         UiLanguage::Name(languageDraft_),ClockWeather::Zone(clockDraft_.offset),ClockWeather::Cities[clockDraft_.city].name,
         number(safeAreaDraft_)+"%",idleDraft_?number(idleDraft_)+" min":c.Tr("Desativado"),c.Tr(AppearanceSettings::GlassName(appearanceDraft_.glass)),c.Tr(appearanceDraft_.animations?"Ativadas":"Desativadas"),"","","",""};
-    const int rowIcons[]={10,25,46,23,1,23,32,20,20,25,46,11,10,42,14,7,42,11};
+    const int rowIcons[]={10,25,46,23,1,23,32,20,20,25,46,11,10,42,14,7,42,11,14};
     for(unsigned i=0;i<group.count;++i){
         const auto& row=SettingsRows[group.rows[i]];const int y=218+int(i)*62;
         const bool selected=i==appearanceRow_,link=row.id==StPaths||row.id>=StStorage;

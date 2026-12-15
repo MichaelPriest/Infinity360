@@ -1,6 +1,7 @@
 // Isolated, bounded GPU test of production canvas. No writes to profiles,
 // no launch, no playback, no network. Test only after no-GPU diagnostics.
 #include "HomeCanvas.h"
+#include "XsdkPad.h"
 #include "DisplaySafeArea.h"
 #include "GameScanner.h"
 #include "TvCatalog.h"
@@ -204,7 +205,7 @@ int main(){
     bool ok=true,dirty=true;
     for(unsigned frame=0;frame<MaxFrames;++frame){
         INPUT_STATE input{};
-        uint16_t buttons=XamInputGetState(0,0,&input)==ERROR_SUCCESS?input.gamepad.buttons:0;
+        uint16_t buttons=InfinityPad::Read(&input)==ERROR_SUCCESS?input.gamepad.buttons:0;
         const uint16_t edge=buttons&~previous;previous=buttons;
         if(edge&INPUT_GAMEPAD_BACK)break;
         if(edge&INPUT_GAMEPAD_B){if(!page)break;page=0;row=0;dirty=true;}
@@ -262,7 +263,7 @@ int main(){
     XsdkInputTrace inputTrace(dir);
     const uint16_t keys[]={INPUT_GAMEPAD_DPAD_LEFT,INPUT_GAMEPAD_DPAD_RIGHT,
         INPUT_GAMEPAD_DPAD_UP,INPUT_GAMEPAD_DPAD_DOWN,INPUT_GAMEPAD_A,
-        INPUT_GAMEPAD_B,INPUT_GAMEPAD_X,INPUT_GAMEPAD_Y,0x0100,0x0200,
+        INPUT_GAMEPAD_B,INPUT_GAMEPAD_X,INPUT_GAMEPAD_Y,INPUT_GAMEPAD_LEFT_SHOULDER,INPUT_GAMEPAD_RIGHT_SHOULDER,
         INPUT_GAMEPAD_START,INPUT_GAMEPAD_BACK};
     uint16_t previous=0;
     bool ok=true,dirty=true,systemExit=false;
@@ -280,16 +281,11 @@ int main(){
     for(unsigned frame=0;continuous||frame<3600;++frame){
         if(frame%60==0){const auto value=menu.ClockLabel(std::time(nullptr));if(clock!=value){clock=value;dirty=true;}}
         INPUT_STATE input{};
-        const unsigned inputResult=XamInputGetState(0,0,&input);
-        uint16_t buttons=inputResult==ERROR_SUCCESS?input.gamepad.buttons:0;
-        if(input.gamepad.thumb_lx < -16000)buttons|=INPUT_GAMEPAD_DPAD_LEFT;
-        if(input.gamepad.thumb_lx > 16000)buttons|=INPUT_GAMEPAD_DPAD_RIGHT;
-        if(input.gamepad.thumb_ly > 16000)buttons|=INPUT_GAMEPAD_DPAD_UP;
-        if(input.gamepad.thumb_ly < -16000)buttons|=INPUT_GAMEPAD_DPAD_DOWN;
-        uint16_t edge=buttons&~previous;previous=buttons;
-        const bool systemUiOpen=xsdk_system_ui_open();
-        const unsigned rawEdge=edge;
-        if(systemUiOpen)edge=0;
+        const unsigned inputResult=InfinityPad::Read(&input);
+        const uint16_t buttons=InfinityPad::MenuButtons(input);
+        const unsigned rawEdge=buttons&~previous;
+        const bool systemUiOpen=xsdk_system_ui_open()||XamIsUIActive();
+        uint16_t edge=InfinityPad::MenuEdges(buttons,previous,systemUiOpen);
         if(inputTrace.Observe(frame,inputResult,input,buttons,rawEdge,edge,systemUiOpen))dirty=true;
         bool remoteStoreJob=false;
 #ifdef INFINITY_MENU_FFMPEG
@@ -411,7 +407,7 @@ int main(){
 #endif
                 menu.FinishTvPlayback();menu.PlayerMessage(result);dirty=true;
                 if(presentFailed){ok=false;break;}
-                INPUT_STATE held{};previous=XamInputGetState(0,0,&held)==ERROR_SUCCESS?held.gamepad.buttons:0;
+                INPUT_STATE held{};InfinityPad::Read(&held);previous=InfinityPad::MenuButtons(held);
             }
             StoreItem pending;
 #ifdef INFINITY_XSDK_HTTPS
@@ -424,7 +420,7 @@ int main(){
                 for(size_t index=0;index<coverBatch.size()&&!cancelled;++index){
                     auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                     auto progress=[&](unsigned long long done,unsigned long long total){
-                        INPUT_STATE state{};if(XamInputGetState(0,0,&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK))){cancelled=true;return false;}
+                        INPUT_STATE state{};if(InfinityPad::Read(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK))){cancelled=true;return false;}
                         const auto now=std::chrono::steady_clock::now();if(done!=total&&now-last<std::chrono::milliseconds(200))return true;last=now;
                         canvas.Background();canvas.Text(48,100,"XboxUnity | Capas em lote",36,WHITE,1180);
                         canvas.Text(48,220,std::to_string(index+1)+" / "+std::to_string(coverBatch.size())+" | Salvas "+std::to_string(saved),28,WHITE,1180);
@@ -445,7 +441,7 @@ int main(){
                 menu.StopFtp();bool success=false,videoFailed=false;std::string result;
                 auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                 auto progress=[&](unsigned long long done,unsigned long long total){
-                    INPUT_STATE state{};if(XamInputGetState(0,0,&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
+                    INPUT_STATE state{};if(InfinityPad::Read(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     const auto now=std::chrono::steady_clock::now();if(done!=total&&now-last<std::chrono::milliseconds(200))return true;last=now;
                     canvas.Background();canvas.Text(48,100,"INFINITY | Importar arte",36,WHITE,1180);
                     canvas.Text(48,300,StorageInfo::FormatBytes(done)+" / "+StorageInfo::FormatBytes(total),24,MUTED,1180);
@@ -460,7 +456,7 @@ int main(){
             if(menu.TakeContentInstall(contentInstall,contentGame)){
                 menu.StopFtp();bool videoFailed=false;auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                 auto progress=[&](unsigned long long done,unsigned long long total){
-                    INPUT_STATE state{};if(XamInputGetState(0,0,&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
+                    INPUT_STATE state{};if(InfinityPad::Read(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     const auto now=std::chrono::steady_clock::now();if(done!=total&&now-last<std::chrono::milliseconds(200))return true;last=now;
                     canvas.Background();canvas.Text(48,100,"INFINITY | Instalar TU/DLC",36,WHITE,1180);
                     canvas.Text(48,210,contentInstall.filename,24,WHITE,1180);
@@ -478,7 +474,7 @@ int main(){
             if(recover||menu.TakeBackupRequest(backup)){
                 menu.StopFtp();bool videoFailed=false;auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                 auto progress=[&](unsigned long long done,unsigned long long total){
-                    INPUT_STATE state{};if(XamInputGetState(0,0,&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
+                    INPUT_STATE state{};if(InfinityPad::Read(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     const auto now=std::chrono::steady_clock::now();if(done!=total&&now-last<std::chrono::milliseconds(200))return true;last=now;
                     canvas.Background();canvas.Text(48,100,recover?(verifyOnly?"INFINITY | Verificar backup":"INFINITY | Recuperar backup"):"INFINITY | Backup de conteudo",36,WHITE,1180);
                     canvas.Text(48,300,StorageInfo::FormatBytes(done)+" / "+StorageInfo::FormatBytes(total),24,MUTED,1180);
@@ -498,7 +494,7 @@ int main(){
                 auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                 const auto progress=[&](unsigned long long done,unsigned long long total){
                     INPUT_STATE state{};
-                    if(XamInputGetState(0,0,&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
+                    if(InfinityPad::Read(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     const auto now=std::chrono::steady_clock::now();
                     if(done!=total&&now-last<std::chrono::milliseconds(200))return true;
                     last=now;canvas.Background();
@@ -519,7 +515,7 @@ int main(){
                 auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                 const auto progress=[&](unsigned long long done,unsigned long long total){
                     INPUT_STATE state{};
-                    if(XamInputGetState(0,0,&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
+                    if(InfinityPad::Read(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     const auto now=std::chrono::steady_clock::now();
                     if(done!=total&&now-last<std::chrono::milliseconds(200))return true;
                     last=now;canvas.Background();
@@ -541,7 +537,7 @@ int main(){
                 auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                 const auto progress=[&](unsigned long long done,unsigned long long total){
                     INPUT_STATE state{};
-                    if(XamInputGetState(0,0,&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
+                    if(InfinityPad::Read(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     const auto now=std::chrono::steady_clock::now();
                     if(done!=total&&now-last<std::chrono::milliseconds(200))return true;
                     last=now;canvas.Background();
@@ -563,7 +559,7 @@ int main(){
                 auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                 const auto progress=[&](unsigned long long done,unsigned long long total){
                     INPUT_STATE state{};
-                    if(XamInputGetState(0,0,&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
+                    if(InfinityPad::Read(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     const auto now=std::chrono::steady_clock::now();
                     if(done!=total&&now-last<std::chrono::milliseconds(200))return true;
                     last=now;canvas.Background();
@@ -585,7 +581,7 @@ int main(){
                 auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                 const auto progress=[&](unsigned long long done,unsigned long long total){
                     INPUT_STATE state{};
-                    if(XamInputGetState(0,0,&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
+                    if(InfinityPad::Read(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     const auto now=std::chrono::steady_clock::now();
                     if(done!=total&&now-last<std::chrono::milliseconds(200))return true;
                     last=now;canvas.Background();
@@ -606,7 +602,7 @@ int main(){
                 menu.StopFtp();FileWorkspace workspace(dir);bool videoFailed=false;
                 auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                 auto progress=[&](unsigned long long done,unsigned long long total){
-                    INPUT_STATE state{};if(XamInputGetState(0,0,&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
+                    INPUT_STATE state{};if(InfinityPad::Read(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     const auto now=std::chrono::steady_clock::now();if(done!=total&&now-last<std::chrono::milliseconds(200))return true;last=now;
                     canvas.Background();canvas.Text(48,100,"INFINITY | Importar GOD/XBLA",36,WHITE,1180);
                     canvas.Text(48,210,importTicket.package.name,24,WHITE,1180);
@@ -627,7 +623,7 @@ int main(){
                 auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                 const auto progress=[&](unsigned long long done,unsigned long long total){
                     INPUT_STATE state{};
-                    if(XamInputGetState(0,0,&state)==ERROR_SUCCESS &&
+                    if(InfinityPad::Read(&state)==ERROR_SUCCESS &&
                        (state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     const auto now=std::chrono::steady_clock::now();
                     if(now-last<std::chrono::milliseconds(200))return true;
@@ -657,7 +653,7 @@ int main(){
                 auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
                 const auto progress=[&](unsigned long long done,unsigned long long total){
                     INPUT_STATE state{};
-                    if(XamInputGetState(0,0,&state)==ERROR_SUCCESS &&
+                    if(InfinityPad::Read(&state)==ERROR_SUCCESS &&
                        (state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     const auto now=std::chrono::steady_clock::now();
                     if(done!=total&&now-last<std::chrono::milliseconds(200))return true;
@@ -692,7 +688,7 @@ int main(){
                 auto last=started-std::chrono::seconds(1);
                 const auto progress=[&](unsigned long long done,unsigned long long total){
                     INPUT_STATE state{};
-                    if(XamInputGetState(0,0,&state)==ERROR_SUCCESS &&
+                    if(InfinityPad::Read(&state)==ERROR_SUCCESS &&
                        (state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
                     rate.Sample(done,total,TransferRate::Now());
 #ifdef INFINITY_MENU_FFMPEG
@@ -736,7 +732,7 @@ int main(){
             unsigned weatherCity=0;
             if(!menu.TransferRunning()&&menu.TakeWeatherRequest(weatherCity)){
                 ClockWeather::Reading reading;
-                auto progress=[&](unsigned long long,unsigned long long){INPUT_STATE state{};return XamInputGetState(0,0,&state)!=ERROR_SUCCESS||!(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK));};
+                auto progress=[&](unsigned long long,unsigned long long){INPUT_STATE state{};return InfinityPad::Read(&state)!=ERROR_SUCCESS||!(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK));};
                 auto message=XsdkWeather(weatherCity,dir,progress,reading);menu.WeatherResult(reading,message);dirty=true;
             }
         }

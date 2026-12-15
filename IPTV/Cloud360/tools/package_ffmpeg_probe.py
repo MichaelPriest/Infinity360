@@ -131,7 +131,7 @@ def main():
     (preview/"infinity-preview.txt").write_text("INFINITY360-XSDK-PREVIEW\n")
     for filename in ("aurorax-store.tsv","infinity360-providers.tsv","infinity360-store-hosts.txt","FONTES.txt"):
         shutil.copy2(args.repo/"Platform/Xbox360/StoreDefaults"/filename,preview)
-    for filename in ("aurorax-profile.txt","enable-file-writes.txt","enable-https-store.txt","enable-store-install.txt","enable-xboxunity.txt","enable-xex-launch.txt","enable-continuous-session.txt","enable-dvd-install.txt","enable-iptv-playback.txt","infinity360-iptv-bitrate.txt","infinity360-iptv-network.txt"):
+    for filename in ("aurorax-profile.txt","enable-content-backup.txt","enable-package-import.txt","enable-file-writes.txt","enable-https-store.txt","enable-store-install.txt","enable-xboxunity.txt","enable-xex-launch.txt","enable-continuous-session.txt","enable-dvd-install.txt","enable-iptv-playback.txt","infinity360-iptv-bitrate.txt","infinity360-iptv-network.txt"):
         shutil.copy2(args.repo/"Platform/Xbox360/ReleaseDefaults"/filename,preview)
     (stage/"bin"/"VERSION.txt").write_text(version+"\n")
     (stage/"bin"/"BUILD-COMMIT.txt").write_text(run("git","-C",str(args.repo),"rev-parse","HEAD",text=True))
@@ -186,6 +186,8 @@ def main():
         assert z.testzip() is None
         assert z.read("default.xex")[:4] == b"XEX2"
         assert z.read("cacert.pem")==ca_bytes
+        assert z.read("MenuPreview/enable-content-backup.txt")==b"ENABLE-CONTENT-BACKUP\n"
+        assert z.read("MenuPreview/enable-package-import.txt")==b"ENABLE-PACKAGE-IMPORT\n"
         assert z.read("MenuPreview/enable-https-store.txt")==b"ENABLE-HTTPS-STORE\n"
         assert [n for n in z.namelist() if n.endswith(".xex")] == ["default.xex"]
         assert b"#EXTINF:" in z.read("MenuPreview/playlist.m3u")

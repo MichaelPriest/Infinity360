@@ -1,4 +1,5 @@
 #pragma once
+#include "XsdkPad.h"
 #include "MpegPlayback.h"
 #include "HomeCanvas.h"
 #include "PlaybackHud.h"
@@ -17,7 +18,7 @@
 #endif
 namespace XsdkMpeg {
 inline bool Cancelled(){
-    INPUT_STATE input{};return XamInputGetState(0,0,&input)==ERROR_SUCCESS&&(input.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK));
+    INPUT_STATE input{};return InfinityPad::Read(&input)==ERROR_SUCCESS&&(input.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK));
 }
 class LocalReader:public MediaReader{
     std::ifstream file_;
@@ -86,10 +87,10 @@ inline std::string PlayReader(MediaReader& reader,HomeCanvas& canvas,const std::
     auto wall=[&](){return std::chrono::duration_cast<std::chrono::microseconds>(Clock::now()-started).count();};hud.Reveal(0);
     bool lastHud=true;
     auto overlay=[&](){guide.Restore(canvas);lastHud=hud.Visible(wall(),paused);hud.Draw(canvas,wall(),paused,"Cloud360 IPTV | MPEG",std::string(paused?"Pausado":"Reproduzindo")+(muted?" | Mudo":""),local?"A Pausa | X Mudo | B Sair":"X Mudo | B Sair");guide.Draw(canvas);};
-    INPUT_STATE initial{};unsigned previous=XamInputGetState(0,0,&initial)==ERROR_SUCCESS?initial.gamepad.buttons:0;
+    INPUT_STATE initial{};unsigned previous=InfinityPad::Read(&initial)==ERROR_SUCCESS?initial.gamepad.buttons:0;
     while(!Cancelled()){
         INPUT_STATE input{};bool refresh=false;
-        if(XamInputGetState(0,0,&input)==ERROR_SUCCESS){
+        if(InfinityPad::Read(&input)==ERROR_SUCCESS){
             const unsigned buttons=input.gamepad.buttons,edge=buttons&~previous;previous=buttons;
             const bool wasGuide=guide.Active();
             if((edge&INPUT_GAMEPAD_LEFT_THUMB)&&guide.Available()){guide.Toggle();refresh=true;}

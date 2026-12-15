@@ -196,3 +196,16 @@ if(INFINITY_EXPERIMENTAL_SMB_LINK)
   target_link_libraries(infinity_smb_link_probe PRIVATE smb2)
   xsdk_add_xex(infinity_smb_link_probe TITLE_ID 0x494E4636 NAME "INFINITY 360 SMB Link Probe" VERSION ${INFINITY_VERSION}.0)
 endif()
+
+# Verify the manifest used to build libxsdk, without modifying the SDK.
+set(menu_sdk_options "")
+if(INFINITY_EXPERIMENTAL_SMC_READ)
+  list(APPEND menu_sdk_options --smc)
+endif()
+if(INFINITY_EXPERIMENTAL_POWER)
+  list(APPEND menu_sdk_options --power)
+endif()
+add_custom_target(check_menu_sdk
+  COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_menu_sdk.py" "${XSDK_ROOT}" ${menu_sdk_options}
+  VERBATIM)
+add_dependencies(infinity_menu_preview check_menu_sdk)

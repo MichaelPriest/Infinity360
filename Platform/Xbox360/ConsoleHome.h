@@ -540,6 +540,12 @@ private:
     void OpenSettings(bool returnHome);
     bool SettingsDirty()const;
     void PressAppearance(Key key);
+    bool resourcesOpen_=false,resourceConfirm_=false;
+    unsigned resourceGroup_=0,resourceRow_=0;
+    bool resourceEnabled_[6]{},resourceAvailable_[6]{};
+    void LoadResources();
+    void PressResources(Key key);
+    void DrawResources(HomeCanvas& c)const;
     void DrawAppearance(HomeCanvas& c)const;
     bool sessionExitConfirm_=false;
     void DrawConsoleStatus(HomeCanvas& c) const;
