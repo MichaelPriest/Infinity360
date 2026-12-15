@@ -50,6 +50,15 @@ int main(){
     assert(!StoreHostPolicy::ReleaseRedirect(release,"http://release-assets.githubusercontent.com/a",base));
     assert(!StoreHostPolicy::ReleaseRedirect("https://github.com/owner/app","https://release-assets.githubusercontent.com/a",base));
     item.url="https://other.example/demo";assert(!StoreNativeSource(item,base));
+    std::ofstream(root/"infinity360-store-network.txt")<<"OPEN\r\n";
+    assert(StoreNativeSource(item,base));
+    assert(StoreHostPolicy::Allowed("https://cdn.example:8443/a",base));
+    assert(!StoreHostPolicy::Allowed("http://cdn.example/a",base));
+    assert(!StoreHostPolicy::Allowed("https://cdn.example/a#x",base));
+    assert(!StoreHostPolicy::Allowed("https://cdn.example:99999/a",base));
+    assert(!StoreHostPolicy::ReleaseRedirect(release,"https://other.example/a",base));
+    std::ofstream(root/"infinity360-store-network.txt")<<"RESTRICTED";
+    assert(!StoreNativeSource(item,base));
     assert(out.Begin(item,base));assert(out.Write((const unsigned char*)"bad",3));assert(!out.Finish());
     assert(!fs::exists(root/"UserFiles/Store/demo.pkg"));
     assert(out.Begin(item,base));assert(out.Write((const unsigned char*)"abc",3));assert(out.Finish());
@@ -168,7 +177,7 @@ int main(){
     StoreSha256 pin;pin.Update(reinterpret_cast<const unsigned char*>(catalogRow.data()),catalogRow.size());
     const std::string pinned=pin.Finish();
     {std::ofstream config(root/"infinity360-providers.tsv");
-     config<<"test\tTest provider\thttps://example.org/catalog.tsv\t"<<catalogRow.size()<<"\t"<<pinned<<"\n";}
+     config<<"test\tTest provider\thttps://example.org:8443/catalog.tsv\t"<<catalogRow.size()<<"\t"<<pinned<<"\n";}
     StoreCatalog remote(base);assert(remote.Load());assert(remote.Providers().size()==1);
     StoreProvider provider=remote.Providers()[0];assert(!provider.cached);
     const auto sources=StoreSourceDirectory::Rows(remote.Providers());

@@ -20,7 +20,9 @@ Copie listas M3U/M3U8 autorizadas em MenuPreview/Listas (TV, Filmes, Series, Ani
 
 ## Rede IPTV
 
-O pacote unificado inclui infinity360-iptv-network.txt com OPEN. Em Cloud360 > Fontes, X alterna entre OPEN e RESTRICTED (ou edite o arquivo em MenuPreview). OPEN aceita endereços HTTP/HTTPS válidos em portas alternativas sem cadastro de domínio; HTTP não é criptografado. TLS continua validado, redirecionamentos permanecem desativados e os formatos de mídia suportados continuam limitados. Store e demais módulos mantêm sua política. Arquivo ausente ou inválido resulta em modo restrito.
+O pacote unificado inclui infinity360-iptv-network.txt com OPEN. Em Cloud360 > Fontes, X alterna entre OPEN e RESTRICTED (ou edite o arquivo em MenuPreview). OPEN aceita endereços HTTP/HTTPS válidos em portas alternativas sem cadastro de domínio; HTTP não é criptografado. TLS continua validado, redirecionamentos permanecem desativados e os formatos de mídia suportados continuam limitados. Sem arquivo, o IPTV usa OPEN. Arquivo inválido mantém o modo restrito.
+
+O pacote inclui infinity360-store-network.txt com OPEN para servidores HTTPS personalizados da loja e downloads nativos. Use RESTRICTED para limitar aos domínios de infinity360-store-hosts.txt na porta 443. A ausência desse arquivo de modo ou conteúdo inválido mantém a loja restrita. A configuração da loja não amplia os servidores do IPTV restrito. Use catálogos confiáveis e confira a origem dos pacotes antes de instalar.
 
 ## Biblioteca e scripts
 

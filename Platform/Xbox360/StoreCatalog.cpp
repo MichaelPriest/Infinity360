@@ -84,7 +84,7 @@ constexpr size_t MaxProviderBytes=256*1024;
 bool secureUrl(const std::string& value){
     MediaUrl parsed;
     return value.compare(0,8,"https://")==0&&value.size()<=1024&&value.find('#')==std::string::npos&&
-        parsed.Parse(value)&&parsed.secure&&parsed.port==443;
+        parsed.Parse(value)&&parsed.secure;
 }
 bool readProviders(const std::string& root,std::vector<StoreProvider>& providers){
     providers.clear();const std::string path=root+"infinity360-providers.tsv";

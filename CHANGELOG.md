@@ -1,5 +1,10 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.88 Alpha — Fontes personalizadas
+
+- IPTV aceita servidores HTTP e HTTPS sem arquivo de modo. X em Fontes permite voltar ao modo restrito.
+- O pacote unificado traz a loja em modo OPEN para downloads HTTPS. A lista restrita do IPTV permanece independente dessa escolha.
+
 ## V0.3.87 Alpha — Movimento e controle
 
 - Entrada suave das páginas, categorias e painéis, incluindo o menu IPTV. O foco se expande ao navegar e a troca de destaque tem uma transição independente.

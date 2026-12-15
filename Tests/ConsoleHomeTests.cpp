@@ -654,6 +654,12 @@ int main(int argc,char** argv) {
     assert(url.Parse("https://example.invalid/live.M3U8?token=x") && url.NeedsConverter());
     assert(!url.Parse("brazucaplay:opaque") && !url.Parse("http://host:99999/file"));
     {const auto policy=root/"IptvPolicy";fs::create_directories(policy);const auto policyRoot=policy.string()+"/";
+     assert(InfinityIptv::NetworkAllowed("https://other.example:8443/live",policyRoot));
+     assert(InfinityIptv::NetworkAllowed("http://other.example:8080/live",policyRoot));
+     std::ofstream(policy/"infinity360-iptv-network.txt")<<"INVALID";
+     assert(!InfinityIptv::OpenMode(policyRoot));
+     std::ofstream(policy/"infinity360-iptv-network.txt")<<"RESTRICTED";
+     std::ofstream(policy/"infinity360-store-network.txt")<<"OPEN";
      std::ofstream(policy/"infinity360-store-hosts.txt")<<"allowed.example\n";
      std::ofstream(policy/"infinity360-iptv-relay.txt")<<"192.168.1.10\n";
      assert(InfinityIptv::NetworkAllowed("https://allowed.example/live.m3u8",policyRoot));
@@ -664,7 +670,7 @@ int main(int argc,char** argv) {
      std::ofstream(policy/"infinity360-iptv-network.txt")<<"OPEN\r\n";
      assert(InfinityIptv::NetworkAllowed("http://other.example:8080/live.ts",policyRoot));
      assert(InfinityIptv::NetworkAllowed("https://other.example:8443/movie.mp4",policyRoot));
-     assert(!StoreHostPolicy::Allowed("https://other.example/live.m3u8",policyRoot));
+     assert(StoreHostPolicy::Allowed("https://other.example/live.m3u8",policyRoot));
      std::ofstream(policy/"infinity360-iptv-network.txt")<<"RESTRICTED\n";
      assert(!InfinityIptv::NetworkAllowed("http://other.example:8080/live.ts",policyRoot));
      fs::remove_all(policy); }
