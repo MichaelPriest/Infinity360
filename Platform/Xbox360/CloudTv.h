@@ -19,12 +19,12 @@ public:
     TvPlaybackInfo PlayingInfo(int64_t now)const;
     void TogglePlayingFavorite();
     void FinishPlayback();
-    std::vector<TvChannelChoice> ChannelChoices()const;
-    std::string ChooseChannel(size_t row);
+    std::vector<TvChannelChoice> ChannelChoices(const std::function<bool(const std::string&)>& supported={})const;
+    std::string ChooseChannel(size_t row,const std::function<bool(const std::string&)>& supported={});
     std::string ChooseRemoteChannel(const std::string& id,const std::function<bool(const std::string&)>& supported);
     std::vector<unsigned char> PlayingLogo()const;
     std::string RemoteLogo(const std::string& id)const;
-    std::string Zap(int direction); // -1 previous, +1 next, 0 last selected
+    std::string Zap(int direction,const std::function<bool(const std::string&)>& supported={}); // -1 previous, +1 next, 0 last selected
     void PlayerMessage(const std::string& text) { notice_=text; }
     std::string RemoteCatalog(unsigned offset,const std::string& query,int64_t now)const;
     size_t Count() const { return catalog_.Items().size(); }

@@ -51,12 +51,13 @@ struct TransferIssue {
 class RemoteReader:public MediaReader {
     CURL* easy_=nullptr;CURLM* multi_=nullptr;bool global_=false,added_=false,paused_=false,ended_=false,failed_=false;
     std::vector<unsigned char> buffer_;
-    size_t read_=0,peak_=0;
+    static constexpr size_t Capacity=128*1024;
+    size_t read_=0,used_=0,peak_=0;
     bool Advance(){
         if(ended_||failed_)return !failed_;
         if(RemoteCancelled()){error_="Reproducao cancelada.";failed_=true;return false;}
         if(paused_){
-            if(buffer_.size()-read_>96*1024)return true;
+            if(Capacity-used_<32768)return true;
             paused_=false;if(curl_easy_pause(easy_,CURLPAUSE_CONT)!=CURLE_OK){failed_=true;error_="Falha ao retomar buffer IPTV.";return false;}
         }
         int running=0;if(curl_multi_perform(multi_,&running)!=CURLM_OK){failed_=true;error_="Falha de transporte IPTV.";return false;}
@@ -81,15 +82,22 @@ class RemoteReader:public MediaReader {
         if(s!=1||n>32768)return 0;
         long status=0;curl_easy_getinfo(self.easy_,CURLINFO_RESPONSE_CODE,&status);
         if(status!=200)return 0;
-        if(self.buffer_.size()-self.read_+n>128*1024){self.paused_=true;return CURL_WRITEFUNC_PAUSE;}
-        if(self.read_){self.buffer_.erase(self.buffer_.begin(),self.buffer_.begin()+self.read_);self.read_=0;}
-        self.buffer_.insert(self.buffer_.end(),p,p+n);self.peak_=std::max(self.peak_,self.buffer_.size());return n;
+        if(n>Capacity-self.used_){self.paused_=true;return CURL_WRITEFUNC_PAUSE;}
+        if(!n)return 0;
+        if(self.buffer_.empty())self.buffer_.resize(Capacity);
+        const size_t tail=(self.read_+self.used_)%Capacity;
+        const size_t first=std::min(n,Capacity-tail);
+        std::memcpy(self.buffer_.data()+tail,p,first);
+        if(n>first)std::memcpy(self.buffer_.data(),p+first,n-first);
+        self.used_+=n;
+        self.peak_=std::max(self.peak_,self.used_);
+        return n;
     }
     static int Progress(void*,curl_off_t,curl_off_t,curl_off_t,curl_off_t){return RemoteCancelled()?1:0;}
 public:
     void ReportTo(TransferIssue& report){report_=&report;}
     const char* Error()const{return error_;}
-    size_t Buffered()const{return buffer_.size()-read_;}
+    size_t Buffered()const{return used_;}
     size_t Peak()const{return peak_;}
     bool Prefetch(){return added_&&Advance();}
     ~RemoteReader(){
@@ -145,15 +153,21 @@ private:
     int Pull(unsigned char* data,unsigned cap){
         if(!data||!cap||!added_)return -1;
         const auto start=std::chrono::steady_clock::now();
-        while(read_==buffer_.size()&&!ended_&&!failed_){
+        while(!used_&&!ended_&&!failed_){
             if(RemoteCancelled()){error_="Reproducao cancelada.";return -1;}
             if(std::chrono::steady_clock::now()-start>std::chrono::seconds(15)){error_="Tempo limite de leitura IPTV.";issue_.Set(error_,true);failed_=true;return -1;}
-            if(!Advance())return -1;
-            if(read_==buffer_.size()&&!ended_){int activity=0;if(curl_multi_poll(multi_,nullptr,0,50,&activity)!=CURLM_OK){error_="Falha ao aguardar rede IPTV.";return -1;}}
+            if(!Advance()&&!used_)return -1;
+            if(!used_&&!ended_){int activity=0;if(curl_multi_poll(multi_,nullptr,0,50,&activity)!=CURLM_OK){error_="Falha ao aguardar rede IPTV.";return -1;}}
         }
-        if(RemoteCancelled()||failed_)return -1;
-        const size_t n=std::min<size_t>(cap,buffer_.size()-read_);
-        if(n)std::memcpy(data,buffer_.data()+read_,n);read_+=n;return static_cast<int>(n);
+        if(RemoteCancelled()){issue_.Set("Reproducao cancelada.");return -1;}
+        // Deliver all received bytes before reporting a truncated stream.
+        if(!used_)return failed_?-1:0;
+        const size_t n=std::min<size_t>(cap,used_),first=std::min(n,Capacity-read_);
+        std::memcpy(data,buffer_.data()+read_,first);
+        if(n>first)std::memcpy(data+first,buffer_.data(),n-first);
+        read_=(read_+n)%Capacity;
+        used_-=n;
+        return static_cast<int>(n);
     }
 };
 }

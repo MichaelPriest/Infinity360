@@ -3020,8 +3020,8 @@ std::string ConsoleHome::Press(Key key) {
     }
     if(GridListing()){
         if(gridFilter_){
-            if(key==Left||key==Right){
-                const int target=std::max(0,std::min(8,subtab_+(key==Right?1:-1)));
+            if(key==Left||key==Right||(layout_&&(key==Up||key==Down))){
+                const int target=std::max(0,std::min(8,subtab_+((key==Right||key==Down)?1:-1)));
                 if(target!=subtab_){subtab_=target;row_=0;Rebuild();}
                 notice_.clear();return "";
             }
@@ -3031,7 +3031,7 @@ std::string ConsoleHome::Press(Key key) {
             gridFilter_=false;
         }
         if(key<=Down){
-            if(section_==Library&&key==Up&&row_<GameGrid::Columns){gridFilter_=true;return "";}
+            if(section_==Library&&((key==Up&&row_<GameGrid::Columns)||(layout_&&key==Left&&row_%GameGrid::Columns==0))){gridFilter_=true;return "";}
             row_=GameGrid::Move(row_,static_cast<int>(Count()),key);
             notice_.clear();return "";
         }
@@ -6163,6 +6163,73 @@ void ConsoleHome::DrawModernHome(HomeCanvas& c,unsigned style,bool preview)const
 bool ConsoleHome::GridListing()const{
     return page_==Listing&&(section_==Library||section_==Recent||section_==Favorites)&&GameGrid::Enabled(gridPreference_,layout_);
 }
+// Read-only browser. Never dispatch normal menu actions from a curl callback.
+void ConsoleHome::BrowseDownload(DownloadView& v,Key key)const{
+    if(key==Favorite||key==Refresh){
+        const unsigned next=key==Favorite?1:2;
+        v.tab=v.tab==next?0:next;v.row=0;
+        if(v.tab==1&&v.library.empty()){
+            for(size_t i=0;i<games_.size();++i)
+                if(!contains(hidden_,games_[i].executable))v.library.push_back(i);
+        }
+        return;
+    }
+    if(!v.tab)return;
+    const auto count=v.tab==1?v.library.size():store_.NativeQueue().size();
+    const size_t step=(key==PageDown||key==PageUp)?5:1;
+    if(key==Left||key==Up||key==PageUp)v.row=v.row>step?v.row-step:0;
+    if(key==Right||key==Down||key==PageDown)v.row+=step;
+    v.row=count?std::min(v.row,count-1):0;
+}
+void ConsoleHome::DrawDownload(HomeCanvas& c,const DownloadView& v,const StoreItem& item,
+    unsigned long long done,unsigned long long total,const std::string& rate)const{
+    c.SetTheme(theme_);c.SetLanguage(language_);c.SetFocusAnimation(100);c.SetSceneAnimation(100);
+    c.Background();c.SeriesBackground();
+    const char* tabs[]={"Transferência","Biblioteca","Fila nativa"};
+    for(unsigned i=0;i<3;++i){
+        const int x=48+int(i)*398;
+        c.SeriesTile(x,38,384,58,i==v.tab);
+        c.CenterText(x,53,384,tabs[i],23,i==v.tab?Lime:White);
+    }
+    if(v.tab==1){
+        const size_t first=v.row/5*5;
+        for(size_t i=first;i<v.library.size()&&i<first+5;++i){
+            const int x=48+int(i-first)*240;
+            const auto& g=games_[v.library[i]];
+            c.SeriesTile(x,139,224,285,i==v.row);
+            const bool cover=appearance_.ShowCover()&&c.LocalArt(ArtPath(g,true),true,x+4,143,216,277,false,9);
+            if(!cover&&(appearance_.ShowBackdrop()||appearance_.ShowCover()))c.Landscape(x+4,143,216,277,g.name);
+            c.Translucent(x+4,359,216,61,0xff06100bu,215,6);
+            c.TextFit(x+14,377,g.name,18,White,196);
+            if(i==v.row)c.SeriesFocus(x,139,224,285);
+        }
+        c.TextFit(50,443,v.row<v.library.size()?number(v.row+1)+" / "+number(v.library.size())+"   "+games_[v.library[v.row]].name:"Biblioteca vazia",23,Lime,1170);
+    }else if(v.tab==2){
+        const auto queue=store_.NativeQueue();
+        if(queue.empty())c.Text(52,222,"Nenhum pacote na fila.",24,Muted,1100);
+        const size_t first=v.row/5*5;
+        for(size_t i=first;i<queue.size()&&i<first+5;++i){
+            const auto& entry=store_.Items()[queue[i]];
+            const int y=130+int(i-first)*69;
+            c.SeriesTile(48,y,1180,60,i==v.row);
+            c.TextFit(65,y+16,number(i+1)+"   "+entry.name,21,White,870);
+            c.TextFit(962,y+16,entry.id==item.id&&entry.sha256==item.sha256?"Em andamento":StorageInfo::FormatBytes(entry.bytes),19,Lime,250);
+        }
+    }else{
+        c.TextFit(52,180,item.name,35,White,1170);
+        c.Text(52,264,"Download HTTPS   /   TLS 1.2",22,Lime,1120);
+        c.Text(52,310,"O pacote passa pela verificação SHA-256 antes de ser salvo.",21,Muted,1150);
+        c.Text(52,395,"Consulte a biblioteca ou a fila enquanto o download continua.",21,White,1170);
+    }
+    const unsigned percent=total?unsigned(100.0*std::min(total,done)/total):0;
+    c.TextFit(50,504,item.name,21,White,825);
+    c.TextFit(902,504,StorageInfo::FormatBytes(done)+" / "+StorageInfo::FormatBytes(total),19,Muted,315);
+    c.Box(50,544,1178,12,0xff28413au,5);
+    if(percent)c.Box(50,544,int(1178*percent/100),12,Lime,5);
+    c.TextFit(50,574,number(percent)+"%    "+rate,21,Lime,1170);
+    c.Footer();
+    InfinityButtons::Strip(c,45,674,v.tab?"X Biblioteca | Y Fila | LB/RB Página | B Pausar":"X Biblioteca | Y Fila | B Pausar",19,White,1190);
+}
 void ConsoleHome::DrawGameGrid(HomeCanvas& c)const{
     const int count=static_cast<int>(Count());
     const int first=row_/GameGrid::Page*GameGrid::Page;
@@ -6170,6 +6237,13 @@ void ConsoleHome::DrawGameGrid(HomeCanvas& c)const{
     const int top=rail?191:section_==Library?239:202;
     const int cw=rail?145:190,ch=rail?188:174,stepX=rail?155:200,stepY=rail?198:182;
     if(rail){
+        if(row_>=0&&row_<count&&appearance_.ShowBackdrop()){
+            const auto& selected=*visible_[row_];
+            const auto back=ArtPath(selected,false);
+            if(back.empty()||!c.LocalArt(back,false,298,135,946,454,true,10))
+                c.Landscape(298,135,946,454,selected.name);
+            c.Shade(298,135,946,454,0xff06100bu,222,132);
+        }
         const char* tabs[]={"Todos","Xbox 360","XBLA","Original","Pacotes","Colecoes","Nunca jogados","Ocultos","Fixados"};
         const int icons[]={23,1,35,13,35,24,20,49,34};
         c.GroupGlass(45,143,240,446);
@@ -6178,7 +6252,8 @@ void ConsoleHome::DrawGameGrid(HomeCanvas& c)const{
             InfinityIcons::Draw(c,icons[i],64,y+9,22,i==subtab_?Lime:White);
             c.TextFit(100,y+9,c.Tr(tabs[i]),18,i==subtab_?Lime:White,166);}
         const char* sorts[]={"Nome A-Z","Nome Z-A","Dispositivo"};
-        c.TextFit(307,144,number(Count())+" jogos | "+(subtab_==8?"Ordem manual":!luaActiveSort_.empty()?"Ordem Lua":sorts[gameSort_]),21,White,915);
+        c.TextFit(310,144,number(Count())+" jogos | "+(subtab_==8?"Ordem manual":!luaActiveSort_.empty()?"Ordem Lua":sorts[gameSort_]),20,White,388);
+        if(row_>=0&&row_<count)c.TextFit(718,144,visible_[row_]->name,21,Lime,505);
         if(subtab_==5&&size_t(collectionIndex_)<collections_.Items().size())c.TextFit(307,169,collections_.Items()[collectionIndex_].name,16,Lime,910);
     }
     if(count){
@@ -6191,6 +6266,9 @@ void ConsoleHome::DrawGameGrid(HomeCanvas& c)const{
             bool art=false;
             if(appearance_.ShowCover()&&!cover.empty())art=c.LocalArt(cover,true,x+2,y+2,cw-4,ch-4,!rail,9);
             if(!art&&appearance_.ShowBackdrop()&&!back.empty())art=c.LocalArt(back,false,x+2,y+2,cw-4,ch-4,true,9);
+            if(!art&&(appearance_.ShowCover()||appearance_.ShowBackdrop())){
+                c.Landscape(x+3,y+3,cw-6,ch-6,game.name);art=true;
+            }
             if(art){for(int dy=0;dy<45;++dy)c.Translucent(x+5,y+ch-50+dy,cw-10,1,0xff090f0bu,unsigned(90+dy*3));}
             else{InfinityIcons::Draw(c,1,x+(cw-48)/2,y+46,48,Muted);c.CenterText(x+4,y+100,cw-8,"Sem capa",14,Muted);}
             if(Starred(game))InfinityIcons::Draw(c,21,x+9,y+9,19,Lime);
@@ -6200,9 +6278,20 @@ void ConsoleHome::DrawGameGrid(HomeCanvas& c)const{
             if(subtitle)c.TextFit(x+10,y+ch-25,*subtitle,14,Muted,cw-20);
             if(active)c.SeriesFocus(x,y,cw,ch);
         }
+        if(rail&&count-first<=GameGrid::Columns&&row_>=0&&row_<count&&!gridFilter_){
+            const auto& game=*visible_[row_];
+            const auto stats=LaunchStats(game.executable);
+            c.SeriesTile(307,401,920,166,false,198);
+            c.TextFit(329,418,game.name,28,White,860);
+            std::string category=isContentPackage(game)?"Pacote":"Aplicativo XEX";
+            if(Starred(game))category+="   /   Favorito";
+            if(contains(pinned_,game.executable))category+="   /   Fixado";
+            c.TextFit(330,466,category,19,Lime,850);
+            c.TextFit(330,507,stats.attempts?"Última tentativa   "+LaunchStatistics::Date(stats.last):"Nenhuma tentativa registrada",18,Muted,835);
+        }
         c.Text(1060,597,number(first/GameGrid::Page+1)+"/"+number((count+GameGrid::Page-1)/GameGrid::Page),17,Lime,170);
     }
-    const char* help=section_==Library?(gridFilter_?"Esq/Dir Categorias | A/baixo Jogos":"Direcoes Capas | Cima na 1a fila: categorias"):"Direcoes Capas | A Detalhes | X Favorito";
+    const char* help=section_==Library?(gridFilter_?(rail?"Cima/Baixo Categorias | A Jogos":"Esq/Dir Categorias | A/baixo Jogos"):"Direções Capas | Cima na primeira fila para categorias"):"Direcoes Capas | A Detalhes | X Favorito";
     if(!count&&rail){c.SeriesTile(307,191,920,385,false);c.TextFit(330,244,c.Tr("Nenhum item nesta seção."),26,Muted,870);}
     c.TextFit(45,597,c.Tr(help),17,Muted,1000);
     if(rail)c.TextFit(45,622,subtab_==8?"START Buscar | LB Ocultar | RB Subir fixado | BACK Descer fixado":subtab_==5?"START Buscar | LB Proxima colecao | RB Gerenciar | BACK Ordenar":"START Buscar | LB Ocultar | RB Colecoes | BACK Ordenar",17,Muted,1180);

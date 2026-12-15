@@ -1,5 +1,11 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.91 Alpha — IPTV, transferências e biblioteca
+
+- O leitor IPTV usa um buffer circular de 128 KiB. A troca de canais e a lista do player FFmpeg filtram formatos incompatíveis antes de trocar a seleção.
+- Durante downloads da loja no XSDK, X alterna a biblioteca e Y alterna a fila. Direcional e LB/RB navegam em modo de consulta. B pausa. O download continua nessas telas, sem liberar a execução simultânea de jogos.
+- A grade da biblioteca destaca o jogo selecionado com fundo e capas locais ou paisagens geradas. Páginas curtas mostram mais detalhes. Esquerda na primeira coluna abre as categorias e cima/baixo navegam na barra lateral.
+
 ## V0.3.90 Alpha — Recuperação de rede IPTV
 
 - O player FFmpeg reutiliza o limite de duas reconexões para falhas temporárias em MPEG-TS direto já em reprodução sem duração conhecida.

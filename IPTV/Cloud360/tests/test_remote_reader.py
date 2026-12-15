@@ -4,12 +4,25 @@ import pathlib
 import subprocess
 import tempfile
 import threading
+import time
 
 class Fixture(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_HEAD(self):
+        time.sleep(0.2)
+        self.send_response(200)
+        self.end_headers()
+
     def do_GET(self):
+        if self.path == "/ring.ts":
+            payload = bytes(range(251)) * 4101
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
         if self.path == "/drop.ts":
             self.send_response(200)
             self.send_header("Content-Length", "376")

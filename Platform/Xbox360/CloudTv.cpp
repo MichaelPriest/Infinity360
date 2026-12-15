@@ -333,14 +333,14 @@ bool CloudTv::CanZap()const{
     return view_==Details&&detail_<Count()&&catalog_.Items()[detail_].category==TvLive&&
         std::find(rows_.begin(),rows_.end(),detail_)!=rows_.end()&&rows_.size()>1;
 }
-std::string CloudTv::Zap(int direction){
+std::string CloudTv::Zap(int direction,const std::function<bool(const std::string&)>& supported){
     if(!CanZap()||direction<-1||direction>1)return "";
     const auto& items=catalog_.Items();
     auto target=[&](size_t index){
         if(index>=items.size()||index==detail_||items[index].category!=TvLive)return std::string{};
         const auto path=movieTarget(dir_+source_,items[index].uri,dir_);
         MediaUrl url;
-        return url.Parse(path)?path:std::string{};
+        return url.Parse(path)&&(!supported||supported(path))?path:std::string{};
     };
     const auto pos=std::find(rows_.begin(),rows_.end(),detail_);
     const size_t start=static_cast<size_t>(pos-rows_.begin());
@@ -358,7 +358,7 @@ std::string CloudTv::Zap(int direction){
     if(path.empty())return "";
     detail_=rows_[selected];row_=selected;return path;
 }
-std::vector<TvChannelChoice> CloudTv::ChannelChoices()const{
+std::vector<TvChannelChoice> CloudTv::ChannelChoices(const std::function<bool(const std::string&)>& supported)const{
     std::vector<TvChannelChoice> choices;
     if(!CanZap())return choices;
     const auto& items=catalog_.Items();
@@ -370,16 +370,17 @@ std::vector<TvChannelChoice> CloudTv::ChannelChoices()const{
         MediaUrl url;if(item.category!=TvLive||!url.Parse(item.uri))continue;
         const auto target=url.target.substr(0,url.target.find('?'));
         if(!(tvEndsWith(target,".ts")||tvEndsWith(target,".m3u8")||tvEndsWith(target,".mp4")||!url.NeedsConverter()))continue;
+        if(supported&&!supported(item.uri))continue;
         choices.push_back({i,item.name,item.group,rows_[i]==detail_});
     }
     return choices;
 }
-std::string CloudTv::ChooseChannel(size_t row){
+std::string CloudTv::ChooseChannel(size_t row,const std::function<bool(const std::string&)>& supported){
     if(!CanZap()||row>=rows_.size()||rows_[row]==detail_)return "";
     const auto& item=catalog_.Items()[rows_[row]];
     if(item.category!=TvLive)return "";
     const auto path=movieTarget(dir_+source_,item.uri,dir_);
-    MediaUrl url;if(!url.Parse(path))return "";
+    MediaUrl url;if(!url.Parse(path)||(supported&&!supported(path)))return "";
     detail_=rows_[row];row_=row;return path;
 }
 std::string CloudTv::ChooseRemoteChannel(const std::string& id,const std::function<bool(const std::string&)>& supported){

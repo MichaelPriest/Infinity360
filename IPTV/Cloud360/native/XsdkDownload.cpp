@@ -1,4 +1,5 @@
 #include "XsdkDownload.h"
+#include "StorePump.h"
 #include "UnityStage.h"
 #include "ArtImport.h"
 #include "DownloadRange.h"
@@ -126,7 +127,7 @@ std::string XsdkDownload(const StoreItem& item,const std::string& root,
         for(unsigned hop=0;hop<3;++hop){
             t.headersReady=false;t.invalidResponse=false;t.rangeSeen=false;t.response=0;
             if(curl_easy_setopt(curl,CURLOPT_URL,currentUrl.c_str())!=CURLE_OK){options=false;break;}
-            result=curl_easy_perform(curl);
+            result=StorePump::Run(curl,[&](){return status(&t,0,0,0,0)==0;});
             curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&code);
             if(t.cancelled||code<300||code>=400||output.Done()!=t.offset||hop==2)break;
             char* destination=nullptr;

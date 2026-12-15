@@ -151,11 +151,11 @@ public:
     void ToggleTvPlayingFavorite(){tv_.TogglePlayingFavorite();}
     void FinishTvPlayback(){tv_.FinishPlayback();}
     bool CanZapTv()const{return tv_.CanZap();}
-    std::vector<TvChannelChoice> TvChannelChoices()const{return tv_.ChannelChoices();}
+    std::vector<TvChannelChoice> TvChannelChoices(const std::function<bool(const std::string&)>& supported={})const{return tv_.ChannelChoices(supported);}
     std::string ChooseRemoteTvChannel(const std::string& id,const std::function<bool(const std::string&)>& supported){return page_!=Home&&section_==Iptv&&!TransferRunning()?tv_.ChooseRemoteChannel(id,supported):std::string{};}
-    std::string ChooseTvChannel(size_t row){return TransferRunning()?std::string{}:tv_.ChooseChannel(row);}
+    std::string ChooseTvChannel(size_t row,const std::function<bool(const std::string&)>& supported={}){return TransferRunning()?std::string{}:tv_.ChooseChannel(row,supported);}
     std::vector<unsigned char> PlayingTvLogo()const{return tv_.PlayingLogo();}
-    std::string ZapTv(int direction){return TransferRunning()?std::string{}:tv_.Zap(direction);}
+    std::string ZapTv(int direction,const std::function<bool(const std::string&)>& supported={}){return TransferRunning()?std::string{}:tv_.Zap(direction,supported);}
     bool Tick();
     void StopFtp() {ftp_.Stop();}
     bool AvatarLaunchBusy()const{return TransferRunning()||ftp_.Running()||peerProbe_.Running();}
@@ -189,6 +189,9 @@ public:
     bool TakeDiscSystemExit();
     void DiscInstallResult(const std::string& message,bool success);
     void StoreInstallResult(const std::string& message,bool success);
+    struct DownloadView {unsigned tab=0;size_t row=0;std::vector<size_t> library;};
+    void BrowseDownload(DownloadView& view,Key key)const;
+    void DrawDownload(HomeCanvas&,const DownloadView&,const StoreItem&,unsigned long long,unsigned long long,const std::string&)const;
     void NativeStoreResult(const std::string& message,bool success);
     bool TransferRunning() const { return transfer_.Status()==FileTransfer::Running || !copyQueue_.empty(); }
     void PlayerMessage(const std::string& text) { tv_.PlayerMessage(text); }

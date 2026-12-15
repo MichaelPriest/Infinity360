@@ -404,8 +404,8 @@ int main(){
                 do{
                     std::string next;
                     std::function<bool(int)> zap;
-                    if(menu.CanZapTv())zap=[&](int direction){next=menu.ZapTv(direction);return !next.empty();};
-                    result=XsdkAv::Supports(movie)?XsdkAv::Play(movie,dir,canvas,presentMovie,false,drawGuide,zap,&channelAudio,[&](){menu.RecordTvPlayed();},[&](int64_t now){return menu.PlayingTvInfo(now);},[&](){menu.ToggleTvPlayingFavorite();},[&](){return menu.TvChannelChoices();},[&](size_t row){next=menu.ChooseTvChannel(row);return !next.empty();},menu.PlayingTvLogo(),[&](bool allowTune){return remoteControl.Poll([](TvRemote::Key key){return XsdkAv::RemoteButtons(key)!=0;},[&](){return menu.RemoteSnapshot(true);},[&](const TvRemote::Request& request){return menu.RemoteCatalog(request);},[&](const TvRemote::Request& request){if(!allowTune)return false;next=menu.ChooseRemoteTvChannel(request.query,[](const std::string& path){return XsdkAv::Supports(path);});return !next.empty();});},remoteControl.Address()):XsdkMpeg::Play(movie,dir,canvas,presentMovie,drawGuide);
+                    if(menu.CanZapTv())zap=[&](int direction){next=menu.ZapTv(direction,XsdkAv::Supports);return !next.empty();};
+                    result=XsdkAv::Supports(movie)?XsdkAv::Play(movie,dir,canvas,presentMovie,false,drawGuide,zap,&channelAudio,[&](){menu.RecordTvPlayed();},[&](int64_t now){return menu.PlayingTvInfo(now);},[&](){menu.ToggleTvPlayingFavorite();},[&](){return menu.TvChannelChoices(XsdkAv::Supports);},[&](size_t row){next=menu.ChooseTvChannel(row,XsdkAv::Supports);return !next.empty();},menu.PlayingTvLogo(),[&](bool allowTune){return remoteControl.Poll([](TvRemote::Key key){return XsdkAv::RemoteButtons(key)!=0;},[&](){return menu.RemoteSnapshot(true);},[&](const TvRemote::Request& request){return menu.RemoteCatalog(request);},[&](const TvRemote::Request& request){if(!allowTune)return false;next=menu.ChooseRemoteTvChannel(request.query,[](const std::string& path){return XsdkAv::Supports(path);});return !next.empty();});},remoteControl.Address()):XsdkMpeg::Play(movie,dir,canvas,presentMovie,drawGuide);
                     if(result!="Alterando canal."||next.empty()||presentFailed)break;
                     movie=next;
                 }while(!XsdkAv::Cancelled());
@@ -688,6 +688,8 @@ int main(){
                 if(videoFailed){ok=false;break;}
             }
 #endif
+            ConsoleHome::DownloadView downloadView;
+            unsigned previousDownloadButtons=~0u;
             while(menu.TakeNativeStoreRequest(pending)){
 #ifdef INFINITY_XSDK_HTTPS
                 menu.StopFtp();
@@ -698,8 +700,17 @@ int main(){
                 auto last=started-std::chrono::seconds(1);
                 const auto progress=[&](unsigned long long done,unsigned long long total){
                     INPUT_STATE state{};
-                    if(InfinityPad::Read(&state)==ERROR_SUCCESS &&
-                       (state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)))return false;
+                    bool viewChanged=false;
+                    if(InfinityPad::Read(&state)==ERROR_SUCCESS){
+                        const unsigned held=InfinityPad::MenuButtons(state);
+                        const unsigned pressed=held&~previousDownloadButtons;
+                        previousDownloadButtons=held;
+                        if(pressed&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK))return false;
+                        for(unsigned k=0;k<10;++k)if(pressed&keys[k]){
+                            menu.BrowseDownload(downloadView,static_cast<ConsoleHome::Key>(k));
+                            viewChanged=true;
+                        }
+                    }else previousDownloadButtons=~0u;
                     rate.Sample(done,total,TransferRate::Now());
 #ifdef INFINITY_MENU_FFMPEG
                     if(dashboardRemoteEnabled){
@@ -712,21 +723,16 @@ int main(){
                     }
 #endif
                     const auto now=std::chrono::steady_clock::now();
-                    if(done!=total&&now-last<std::chrono::milliseconds(200))return true;
+                    if(!viewChanged&&done!=total&&now-last<std::chrono::milliseconds(250))return true;
                     last=now;
-                    canvas.Background();
-                    canvas.Text(48,100,"INFINITY Store | HTTPS",36,WHITE,1180);
-                    canvas.Text(48,210,pending.name,28,WHITE,1180);
-                    canvas.Text(48,300,StorageInfo::FormatBytes(done)+" / "+StorageInfo::FormatBytes(total),24,MUTED,1180);
-                    canvas.Box(48,370,1180,22,0xff28413au,5);
-                    if(total)canvas.Box(48,370,static_cast<int>(1180.0*done/total),22,LIME,5);
-                    canvas.Text(48,430,rate.Label(done,total),22,MUTED,1180);
-                    canvas.Text(48,560,"B Pausar | TLS 1.2 | SHA-256 antes de salvar",22,LIME,1180);
+                    menu.DrawDownload(canvas,downloadView,pending,done,total,rate.Label(done,total));
                     if(!p.Show(canvas,true)){videoFailed=true;return false;}
                     return true;
                 };
                 const std::string result=XsdkDownload(pending,dir,progress,success);
                 menu.NativeStoreResult(result,success);
+                if(downloadView.tab==2)downloadView.row=0;
+                if(previousDownloadButtons!=~0u)previous=static_cast<uint16_t>(previousDownloadButtons);
                 if(videoFailed){ok=false;break;}
                 // A successful batch item schedules the next; a paused or failed one stops the batch.
 #else

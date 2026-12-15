@@ -104,8 +104,7 @@ static int captureScreens(const char* atlas,const char* destination) {
     HomeCanvas canvas;
     if(!canvas.LoadArt(atlas)){fs::remove_all(root);return 2;}
     const std::vector<std::string> roots(1,(root/"Games").string());
-    const auto save=[&](const char* name,ConsoleHome& menu) {
-        menu.Draw(canvas,"21:42",1795570920);
+    const auto writeFrame=[&](const char* name) {
         std::ofstream out(output/(std::string(name)+".ppm"),std::ios::binary);
         out<<"P6\n1280 720\n255\n";
         const unsigned* pixel=canvas.Pixels();
@@ -114,6 +113,10 @@ static int captureScreens(const char* atlas,const char* destination) {
             out.write(rgb,3);
         }
         return !!out;
+    };
+    const auto save=[&](const char* name,ConsoleHome& menu){
+        menu.Draw(canvas,"21:42",1795570920);
+        return writeFrame(name);
     };
     bool ok=true;
 #ifdef INFINITY_WITH_LUA
@@ -141,6 +144,35 @@ static int captureScreens(const char* atlas,const char* destination) {
 #endif
     ConsoleHome approved(dir,roots);approved.Load();assert(approved.ApprovedHeader());
     ok=save("01-inicio",approved)&&ok;
+    {
+        ConsoleHome::DownloadView view;
+        approved.LoadRemoteStore();
+        StoreItem demo{};demo.name="Retro Player";demo.id="demo1";demo.sha256=std::string(64,'a');
+        approved.BrowseDownload(view,ConsoleHome::Favorite);
+        assert(view.tab==1&&view.library.size()>=6);
+        approved.BrowseDownload(view,ConsoleHome::PageDown);assert(view.row==5);
+        approved.BrowseDownload(view,ConsoleHome::PageUp);assert(view.row==0);
+        approved.BrowseDownload(view,ConsoleHome::Right);assert(view.row==1);
+        approved.DrawDownload(canvas,view,demo,67108864,104857600,"4 MiB/s");
+        ok=writeFrame("116-download-biblioteca")&&ok;
+        approved.BrowseDownload(view,ConsoleHome::Refresh);assert(view.tab==2&&view.row==0);
+        approved.DrawDownload(canvas,view,demo,67108864,104857600,"4 MiB/s");
+        approved.BrowseDownload(view,ConsoleHome::PageDown);assert(view.row==2);
+        ok=writeFrame("117-download-fila")&&ok;
+        approved.BrowseDownload(view,ConsoleHome::Refresh);assert(view.tab==0);
+        approved.DrawDownload(canvas,view,demo,67108864,104857600,"4 MiB/s");
+        ok=writeFrame("118-download")&&ok;
+        ConsoleHome library(dir,roots);library.Load();
+        library.Press(ConsoleHome::Right);library.Press(ConsoleHome::Accept);
+        ok=save("119-biblioteca",library)&&ok;
+        const auto initial=library.VisualScene();
+        library.Press(ConsoleHome::Left);library.Press(ConsoleHome::Down);
+        assert(library.VisualScene()!=initial);
+        library.Press(ConsoleHome::Up);library.Press(ConsoleHome::Accept);
+        assert(library.VisualScene()==initial);
+        library.Press(ConsoleHome::Right);
+        ok=save("120-biblioteca-foco",library)&&ok;
+    }
     { ConsoleHome nav(dir,roots);nav.Load();nav.Press(ConsoleHome::Accept);
       const auto hero=nav.FeaturedKey();nav.Press(ConsoleHome::Favorite);
       assert(nav.FeaturedKey()!=hero); }
@@ -691,6 +723,19 @@ int main(int argc,char** argv) {
     std::ofstream(xmlPath)<<"<tv><programme></tv>";assert(epg.Load(xmlPath)==TvGuide::Invalid);
     assert(epg.For("tv.a","").empty());assert(epg.Load(dir+"ausente.xml")==TvGuide::Absent);
 
+    {
+        const auto folder=root/"ZapTest";fs::create_directories(folder);
+        std::ofstream(folder/"playlist.m3u")<<"#EXTM3U\n#EXTINF:-1 group-title=\"TV ao vivo\",Alpha\nhttps://example.invalid/a.mpg\n#EXTINF:-1 group-title=\"TV ao vivo\",Beta\nhttps://example.invalid/b\n#EXTINF:-1 group-title=\"TV ao vivo\",Gamma\nhttps://example.invalid/c.mpg\n";
+        CloudTv z(folder.string()+"/");z.Open();z.Press(MenuAccept);z.RecordPlayed();
+        auto playable=[](const std::string& uri){return tvEndsWith(uri,".mpg");};
+        assert(z.CanZap()&&z.ChannelChoices(playable).size()==2);
+        assert(z.ChooseChannel(1,playable).empty()&&z.PlayingInfo(0).channel=="Alpha");
+        assert(z.Zap(1,playable)=="https://example.invalid/c.mpg");z.RecordPlayed();
+        assert(z.Zap(0,playable)=="https://example.invalid/a.mpg");z.RecordPlayed();
+        assert(z.Zap(-1,playable)=="https://example.invalid/c.mpg");
+        assert(z.Zap(1,[](const std::string&){return false;}).empty());
+        assert(z.PlayingInfo(0).channel=="Gamma");
+    }
     CloudTv tv(dir);tv.Open();assert(tv.Count()==1655); // finds Listas/Cinema.m3u
     tv.Press(MenuRight);tv.Press(MenuRight);tv.Press(MenuRight); // Séries
     tv.Press(MenuAccept);tv.Press(MenuAccept);tv.Press(MenuAccept); // Temporada 1, primeiro episódio
