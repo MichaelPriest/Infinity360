@@ -1,6 +1,7 @@
 // Compile against the same XSDK headers as the unified XEX, with simulated input.
 #include "../IPTV/Cloud360/native/XsdkPad.h"
 #include <cassert>
+#include "../Platform/Xbox360/MenuNavigation.h"
 static bool systemUi=false;
 extern "C" uint32_t XamIsUIActive(){return systemUi;}
 static INPUT_STATE pads[4]{};
@@ -12,6 +13,39 @@ extern "C" uint32_t XamInputGetState(uint32_t i,uint32_t flags,INPUT_STATE* out)
 }
 int main(){
     using namespace InfinityPad;
+    {
+        MenuNavigation nav;uint16_t old=0;
+        const auto poll=[&](unsigned time,unsigned raw,int x=0,int y=0,bool ui=false){
+            return nav.Edges(nav.Buttons(raw,x,y),old,time,ui);
+        };
+        assert(!poll(0,0,12000));
+        assert(poll(10,0,18000)==INPUT_GAMEPAD_DPAD_RIGHT);
+        assert(!poll(80,0,13200));
+        assert(!poll(200,0,17500,18000));
+        assert(!poll(369,0,18000));
+        assert(poll(370,0,18000)==INPUT_GAMEPAD_DPAD_RIGHT);
+        assert(!poll(480,0,18000));
+        assert(poll(505,0,18000)==INPUT_GAMEPAD_DPAD_RIGHT);
+        assert(poll(1410,0,18000)==INPUT_GAMEPAD_DPAD_RIGHT);
+        assert(poll(1495,0,18000)==INPUT_GAMEPAD_DPAD_RIGHT);
+        assert(poll(1500,0,17000,27000)==INPUT_GAMEPAD_DPAD_UP);
+        assert(poll(1501,INPUT_GAMEPAD_DPAD_LEFT,0,32000)==INPUT_GAMEPAD_DPAD_LEFT);
+        assert(!poll(1510,INPUT_GAMEPAD_DPAD_UP|INPUT_GAMEPAD_DPAD_LEFT));
+        assert(!poll(1520,INPUT_GAMEPAD_DPAD_UP|INPUT_GAMEPAD_DPAD_DOWN));
+        assert(poll(1600,INPUT_GAMEPAD_A|INPUT_GAMEPAD_DPAD_DOWN)==INPUT_GAMEPAD_A);
+        assert(!poll(2600,INPUT_GAMEPAD_A|INPUT_GAMEPAD_DPAD_DOWN));
+        assert(!poll(2700,INPUT_GAMEPAD_DPAD_DOWN));
+        assert(!poll(2800,INPUT_GAMEPAD_DPAD_DOWN,0,0,true));
+        assert(!poll(3800,INPUT_GAMEPAD_DPAD_DOWN));
+        assert(!poll(3801,0));
+        assert(poll(3802,INPUT_GAMEPAD_A|INPUT_GAMEPAD_B)==INPUT_GAMEPAD_B);
+        assert(!poll(3900,0));
+        assert(poll(0xfffffff0u,0,-32768)==INPUT_GAMEPAD_DPAD_LEFT);
+        assert(poll(350,0,-32768)==INPUT_GAMEPAD_DPAD_LEFT);
+        nav.StopRepeat();assert(!poll(900,0,-32768));
+        assert(!poll(901,0));
+        assert(poll(902,INPUT_GAMEPAD_DPAD_DOWN)==INPUT_GAMEPAD_DPAD_DOWN);
+    }
     Reader pad;
     INPUT_STATE s{};
     uint16_t previous=0;

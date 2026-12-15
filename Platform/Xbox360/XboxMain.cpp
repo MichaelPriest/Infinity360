@@ -8,6 +8,7 @@
 #include <cstring>
 #include "ConsoleHome.h"
 #include "DashboardMotion.h"
+#include "MenuNavigation.h"
 #include "XboxHttpStream.h"
 #include "StorePackage.h"
 
@@ -287,16 +288,11 @@ std::string DownloadNative(const StoreItem& item,HomeCanvas& canvas,Presenter& v
     }
     return "Download cancelado.";
 }
+MenuNavigation navigation;
 WORD buttons() {
     XINPUT_STATE s;
-    if(XInputGetState(0,&s)!=ERROR_SUCCESS) return 0;
-    WORD b=s.Gamepad.wButtons;
-    const int threshold=16000;
-    if(s.Gamepad.sThumbLX < -threshold) b|=XINPUT_GAMEPAD_DPAD_LEFT;
-    if(s.Gamepad.sThumbLX >  threshold) b|=XINPUT_GAMEPAD_DPAD_RIGHT;
-    if(s.Gamepad.sThumbLY >  threshold) b|=XINPUT_GAMEPAD_DPAD_UP;
-    if(s.Gamepad.sThumbLY < -threshold) b|=XINPUT_GAMEPAD_DPAD_DOWN;
-    return b;
+    if(XInputGetState(0,&s)!=ERROR_SUCCESS){navigation.Reset();return 0;}
+    return navigation.Buttons(s.Gamepad.wButtons,s.Gamepad.sThumbLX,s.Gamepad.sThumbLY);
 }
 }
 
@@ -310,29 +306,26 @@ int main() {
         XINPUT_GAMEPAD_DPAD_DOWN,XINPUT_GAMEPAD_A,XINPUT_GAMEPAD_B,XINPUT_GAMEPAD_X,XINPUT_GAMEPAD_Y,
         XINPUT_GAMEPAD_LEFT_SHOULDER,XINPUT_GAMEPAD_RIGHT_SHOULDER,XINPUT_GAMEPAD_START,XINPUT_GAMEPAD_BACK};
     WORD previous=buttons();
-    DWORD heldSince=GetTickCount(),lastRepeat=heldSince;
     int minute=-1;
     DashboardMotion motion;
     for(;;) {
-        WORD b=buttons(), edge=b&~previous;
-        const WORD directions=b&15;
-        const DWORD now=GetTickCount();
-        if(directions!=(previous&15)) heldSince=lastRepeat=now;
-        else if(directions && now-heldSince>380 && now-lastRepeat>110) {edge|=directions;lastRepeat=now;}
-        previous=b;
+        const WORD b=buttons();
+        WORD edge=navigation.Edges(b,previous,GetTickCount(),false);
         // BACK is the contextual options menu, not an immediate exit.
         const bool guideEdge=(edge&XINPUT_GAMEPAD_LEFT_THUMB)!=0;
         if(guideEdge){menu.Press(ConsoleHome::GlobalGuide);edge=0;}
         bool uiInput=guideEdge;for(const auto key:keys)if(edge&key)uiInput=true;
         for(size_t i=0;i<sizeof(keys)/sizeof(keys[0]);++i) if(edge&keys[i]) {
+            const bool wasCategory=menu.CategoryFocused();
             std::string path=menu.Press(i==11?ConsoleHome::Context:static_cast<ConsoleHome::Key>(i));
+            if(wasCategory!=menu.CategoryFocused())navigation.StopRepeat();
             if(!path.empty()) { menu.StopFtp(); XLaunchNewImage(path.c_str(),0); menu.LaunchFailed(); }
             StoreItem download;
             if(menu.TakeNativeStoreRequest(download)) {
                 menu.StopFtp();bool success=false;
                 const std::string result=DownloadNative(download,canvas,video,success);
                 menu.NativeStoreResult(result,success);
-                previous=buttons();heldSince=lastRepeat=GetTickCount();minute=-1;
+                previous=buttons();navigation.Suppress();minute=-1;
             }
             const std::string movie=menu.TakeMovie();
             if(!movie.empty()) {
@@ -340,7 +333,7 @@ int main() {
                 menu.PlayerMessage("Abrindo vídeo...  B para voltar.");
                 menu.Draw(canvas,"");video.Show(canvas);
                 menu.PlayerMessage(video.Play(movie));
-                previous=buttons();heldSince=lastRepeat=GetTickCount();
+                previous=buttons();navigation.Suppress();
                 minute=-1;
             }
             break;

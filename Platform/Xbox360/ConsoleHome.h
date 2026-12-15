@@ -72,6 +72,9 @@ public:
     unsigned Language()const{return language_;}
     bool AnimationsEnabled()const{return (appearanceEditor_?appearanceDraft_:appearance_).animations!=0;}
     uint64_t VisualScene()const;
+    bool CategoryFocused()const{
+        return appearanceEditor_?(resourcesOpen_?resourceRail_:settingsRail_):(GridListing()&&gridFilter_);
+    }
     size_t FeaturedKey()const{return ApprovedHeader()?approvedHero_:0;}
     std::string ClockLabel(int64_t epoch)const{return ClockWeather::Time(epoch,clockSettings_.offset);}
     bool TakeWeatherRequest(unsigned& city){if(internet_.Running()||!weatherPending_)return false;weatherPending_=false;city=clockSettings_.city;return city!=0;}
@@ -549,6 +552,7 @@ private:
     void PressAppearance(Key key);
     bool resourcesOpen_=false,resourceConfirm_=false;
     unsigned resourceGroup_=0,resourceRow_=0;
+    bool settingsRail_=false,resourceRail_=false;
     bool resourceEnabled_[6]{},resourceAvailable_[6]{};
     void LoadResources();
     void PressResources(Key key);

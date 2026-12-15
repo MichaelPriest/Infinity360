@@ -10,6 +10,7 @@
 #include "InfinityVersion.h"
 #include "XsdkInputTrace.h"
 #include "DashboardMotion.h"
+#include "MenuNavigation.h"
 #include "NativeSocialUiXsdk.h"
 #include "NativeProfilePrivilegesXsdk.h"
 #include "NativeAvatarProbeXsdk.h"
@@ -267,6 +268,7 @@ int main(){
         INPUT_GAMEPAD_B,INPUT_GAMEPAD_X,INPUT_GAMEPAD_Y,INPUT_GAMEPAD_LEFT_SHOULDER,INPUT_GAMEPAD_RIGHT_SHOULDER,
         INPUT_GAMEPAD_START,INPUT_GAMEPAD_BACK};
     uint16_t previous=0;
+    MenuNavigation navigation;
     bool ok=true,dirty=true,systemExit=false;
     DashboardMotion motion;
     FileWorkspace captureWorkspace(dir);
@@ -285,17 +287,17 @@ int main(){
         const unsigned inputResult=InfinityPad::Read(&input);
         if(padGeneration!=InfinityPad::Shared().Generation()){
             padGeneration=InfinityPad::Shared().Generation();
-            previous=0;
+            previous=0;navigation.Reset();
             menu.ControllerChanged();
             if(!pendingLaunch.empty()){
                 pendingLaunch.clear();pendingPackage=false;launchNotice="Controle alterado. Lancamento cancelado.";
             }
             dirty=true;
         }
-        const uint16_t buttons=InfinityPad::MenuButtons(input);
+        const uint16_t buttons=navigation.Buttons(input.gamepad.buttons,input.gamepad.thumb_lx,input.gamepad.thumb_ly);
         const unsigned rawEdge=buttons&~previous;
         const bool systemUiOpen=xsdk_system_ui_open()||XamIsUIActive();
-        uint16_t edge=InfinityPad::MenuEdges(buttons,previous,systemUiOpen);
+        uint16_t edge=navigation.Edges(buttons,previous,static_cast<uint32_t>(TransferRate::Now()),systemUiOpen);
         if(inputTrace.Observe(frame,InfinityPad::Shared().Slot(),inputResult,input,buttons,rawEdge,edge,systemUiOpen))dirty=true;
         bool remoteStoreJob=false;
 #ifdef INFINITY_MENU_FFMPEG
@@ -315,7 +317,7 @@ int main(){
         const bool wasIdle=idleScreen.Active();
         const bool activity=remoteStoreJob||buttons||edge||input.gamepad.left_trigger>30||input.gamepad.right_trigger>30||input.gamepad.thumb_rx>16000||input.gamepad.thumb_rx< -16000||input.gamepad.thumb_ry>16000||input.gamepad.thumb_ry< -16000;
         if(idleScreen.Update(IdleScreen::Now(),menu.IdleMinutes(),continuous&&pendingLaunch.empty()&&menu.IdleEligible(),activity))dirty=true;
-        if(wasIdle&&activity)edge=0;
+        if(wasIdle&&activity){edge=0;navigation.Suppress();}
         inputTrace.Dispatch(edge,wasIdle);
         const uint16_t captureChord=INPUT_GAMEPAD_LEFT_THUMB|INPUT_GAMEPAD_RIGHT_THUMB;
         const bool capture=!systemUiOpen&&(buttons&captureChord)==captureChord&&(edge&captureChord)!=0;
@@ -370,7 +372,9 @@ int main(){
             }
         }else for(unsigned i=0;i<=sizeof keys/sizeof keys[0];++i)if(i==sizeof keys/sizeof keys[0]?remoteStoreJob:!remoteStoreJob&&(edge&keys[i])){
             launchNotice.clear();
+            const bool wasCategory=menu.CategoryFocused();
             const std::string launch=remoteStoreJob?std::string{}:menu.Press(i==11?ConsoleHome::Context:static_cast<ConsoleHome::Key>(i));
+            if(wasCategory!=menu.CategoryFocused())navigation.StopRepeat();
             if(!launch.empty()){
                 const std::string path=XexLaunchCheck::Path(launch);
                 pendingPackage=false;
@@ -417,7 +421,7 @@ int main(){
 #endif
                 menu.FinishTvPlayback();menu.PlayerMessage(result);dirty=true;
                 if(presentFailed){ok=false;break;}
-                INPUT_STATE held{};InfinityPad::Read(&held);previous=InfinityPad::MenuButtons(held);
+                INPUT_STATE held{};InfinityPad::Read(&held);previous=InfinityPad::MenuButtons(held);navigation.Suppress();
             }
             StoreItem pending;
 #ifdef INFINITY_XSDK_HTTPS
@@ -689,7 +693,8 @@ int main(){
             }
 #endif
             ConsoleHome::DownloadView downloadView;
-            unsigned previousDownloadButtons=~0u;
+            uint16_t previousDownloadButtons=0;
+            MenuNavigation downloadNav;downloadNav.Suppress();
             while(menu.TakeNativeStoreRequest(pending)){
 #ifdef INFINITY_XSDK_HTTPS
                 menu.StopFtp();
@@ -702,15 +707,15 @@ int main(){
                     INPUT_STATE state{};
                     bool viewChanged=false;
                     if(InfinityPad::Read(&state)==ERROR_SUCCESS){
-                        const unsigned held=InfinityPad::MenuButtons(state);
-                        const unsigned pressed=held&~previousDownloadButtons;
-                        previousDownloadButtons=held;
+                        const auto& pad=state.gamepad;
+                        const auto held=downloadNav.Buttons(pad.buttons,pad.thumb_lx,pad.thumb_ly);
+                        const auto pressed=downloadNav.Edges(held,previousDownloadButtons,static_cast<uint32_t>(TransferRate::Now()),xsdk_system_ui_open()||XamIsUIActive());
                         if(pressed&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK))return false;
                         for(unsigned k=0;k<10;++k)if(pressed&keys[k]){
                             menu.BrowseDownload(downloadView,static_cast<ConsoleHome::Key>(k));
                             viewChanged=true;
                         }
-                    }else previousDownloadButtons=~0u;
+                    }else downloadNav.Suppress();
                     rate.Sample(done,total,TransferRate::Now());
 #ifdef INFINITY_MENU_FFMPEG
                     if(dashboardRemoteEnabled){
@@ -732,7 +737,7 @@ int main(){
                 const std::string result=XsdkDownload(pending,dir,progress,success);
                 menu.NativeStoreResult(result,success);
                 if(downloadView.tab==2)downloadView.row=0;
-                if(previousDownloadButtons!=~0u)previous=static_cast<uint16_t>(previousDownloadButtons);
+                previous=previousDownloadButtons;navigation.Suppress();
                 if(videoFailed){ok=false;break;}
                 // A successful batch item schedules the next; a paused or failed one stops the batch.
 #else

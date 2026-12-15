@@ -1,5 +1,6 @@
 #pragma once
 #include "XsdkPad.h"
+#include "MenuNavigation.h"
 #include "HomeCanvas.h"
 #include "PlaybackHud.h"
 #include "TvGuide.h"
@@ -203,7 +204,8 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
     if(qualityAvailable)qualityHint=" | Y Qualidade";
 #endif
     PlaybackHud hud;hud.Reveal(wall());PlaybackGuideOverlay guide(drawGuide);
-    unsigned held=InfinityPad::ReadPlayback(&initial)==ERROR_SUCCESS?initial.gamepad.buttons:0;
+    MenuNavigation overlayNavigation;
+    uint16_t held=InfinityPad::ReadPlayback(&initial)==ERROR_SUCCESS?initial.gamepad.buttons:0;
     bool lastHud=true,reportedPlaying=false;
     bool liveAudioFailure=false,showDetails=false;
     CloudQualityMenu qualityMenu;
@@ -269,14 +271,18 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
         if(!reportedPlaying&&shown&&submitted){reportedPlaying=true;if(onPlaying)onPlaying();}
         INPUT_STATE state{};
         const bool physicalOk=InfinityPad::ReadPlayback(&state)==ERROR_SUCCESS;
-        const unsigned physical=physicalOk?InfinityPad::PlayerButtons(state,guide.Active()||qualityMenu.Active()||channelMenu.Active()):0;
+        const bool browsing=guide.Active()||qualityMenu.Active()||channelMenu.Active();
+        if(!browsing||!physicalOk)overlayNavigation.Reset();
+        const auto& pad=state.gamepad;
+        const uint16_t physical=!physicalOk?0:browsing?
+            overlayNavigation.Buttons(pad.buttons,pad.thumb_lx,pad.thumb_ly):pad.buttons;
         const auto remoteKey=remoteSource&&remoteInput&&!InfinityPad::Playback().Blocked()?remoteInput(!physical&&liveMetadata&&shown&&submitted&&!guide.Active()&&!qualityMenu.Active()&&!channelMenu.Active()&&!programme.channel.empty()):TvRemote::Key::None;
         if(remoteKey==TvRemote::Key::Tune){channelChange=true;break;}
         const unsigned pulse=physical?0:RemoteButtons(remoteKey);
         const bool inputOk=physicalOk||bool(remoteInput);
         state.gamepad.buttons=physical|pulse;
         if(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK)){cancelled=true;break;}
-        const unsigned edges=(physical&~held)|pulse;
+        const unsigned edges=(browsing?overlayNavigation.Edges(physical,held,static_cast<uint32_t>(wall()/1000),InfinityPad::Playback().Blocked()):(physical&~held))|pulse;
         held=physical;
         // Preserve separate physical edges; remote pulses are released on the next poll.
         const bool guideEdge=(edges&INPUT_GAMEPAD_LEFT_THUMB)&&guide.Available();

@@ -168,7 +168,7 @@ static int captureScreens(const char* atlas,const char* destination) {
         const auto initial=library.VisualScene();
         library.Press(ConsoleHome::Left);library.Press(ConsoleHome::Down);
         assert(library.VisualScene()!=initial);
-        library.Press(ConsoleHome::Up);library.Press(ConsoleHome::Accept);
+        library.Press(ConsoleHome::Up);library.Press(ConsoleHome::Right);assert(!library.CategoryFocused());
         assert(library.VisualScene()==initial);
         library.Press(ConsoleHome::Right);
         ok=save("120-biblioteca-foco",library)&&ok;
@@ -191,6 +191,9 @@ static int captureScreens(const char* atlas,const char* destination) {
         for(int i=0;i<6;++i)ui.Press(ConsoleHome::Down);
         ui.Press(ConsoleHome::Accept);
         ok=save("111-aparencia",ui)&&ok;
+        ui.Press(ConsoleHome::Up);
+        ok=save("121-categorias-config",ui)&&ok;
+        ui.Press(ConsoleHome::Right);
         if(std::getenv("INFINITY_CAPTURE_MOTION")){
             DashboardMotion motion;
             motion.Observe(0,ui.VisualScene(),false,true);
@@ -223,6 +226,9 @@ static int captureScreens(const char* atlas,const char* destination) {
         for(int i=0;i<4;++i)ui.Press(ConsoleHome::PageDown);
         ui.Press(ConsoleHome::Down);ui.Press(ConsoleHome::Accept);
         ok=save("112-recursos",ui)&&ok;
+        ui.Press(ConsoleHome::Left);
+        ok=save("122-categorias-recursos",ui)&&ok;
+        ui.Press(ConsoleHome::Right);
         ui.Press(ConsoleHome::PageDown);ui.Press(ConsoleHome::PageDown);
         ok=save("113-recursos-rede",ui)&&ok;
     }
@@ -371,7 +377,7 @@ static int captureScreens(const char* atlas,const char* destination) {
         ok=save(name.c_str(),modern)&&ok;
         if(style==DashboardLayout::TopIcons){modern.Press(ConsoleHome::Right);modern.Press(ConsoleHome::Accept);ok=save("63-biblioteca-grade",modern)&&ok;
             modern.Press(ConsoleHome::Up);ok=save("64-biblioteca-filtros",modern)&&ok;
-            modern.Press(ConsoleHome::Down);modern.Press(ConsoleHome::Accept);ok=save("65-detalhes-moderno",modern)&&ok;
+            modern.Press(ConsoleHome::Right);modern.Press(ConsoleHome::Accept);ok=save("65-detalhes-moderno",modern)&&ok;
             modern.Press(ConsoleHome::Guide);ok=save("103-arte-moderna",modern)&&ok;modern.Press(ConsoleHome::Back);
             modern.Press(ConsoleHome::PageDown);ok=save("94-conteudo-moderno",modern)&&ok;
             modern.Press(ConsoleHome::Right);ok=save("95-dlc-moderno",modern)&&ok;modern.Press(ConsoleHome::Back);
@@ -488,8 +494,18 @@ int main(int argc,char** argv) {
         dash.Press(ConsoleHome::GlobalGuide);
         for(int i=0;i<6;++i)dash.Press(ConsoleHome::Down);
         dash.Press(ConsoleHome::Accept);
-        for(int i=0;i<4;++i)dash.Press(ConsoleHome::PageDown);
+        const auto appearance=dash.VisualScene();
+        dash.Press(ConsoleHome::Up);assert(dash.CategoryFocused());
+        dash.Press(ConsoleHome::Down);assert(dash.VisualScene()!=appearance);
+        dash.Press(ConsoleHome::Up);assert(dash.VisualScene()==appearance);
+        for(int i=0;i<4;++i)dash.Press(ConsoleHome::Down);
+        dash.Press(ConsoleHome::Right);assert(!dash.CategoryFocused());
         dash.Press(ConsoleHome::Down);dash.Press(ConsoleHome::Accept);
+        const auto resources=dash.VisualScene();
+        dash.Press(ConsoleHome::Left);assert(dash.CategoryFocused());
+        dash.Press(ConsoleHome::Down);assert(dash.VisualScene()!=resources);
+        dash.Press(ConsoleHome::Up);assert(dash.VisualScene()==resources);
+        dash.Press(ConsoleHome::Accept);assert(!dash.CategoryFocused());
         const auto marker=p/"enable-content-backup.txt";
         dash.Press(ConsoleHome::Accept);dash.Press(ConsoleHome::Back);
         assert(!fs::exists(marker));

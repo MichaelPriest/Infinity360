@@ -1,5 +1,11 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.92 Alpha — Direcional e analógico
+
+- O D-pad tem prioridade sobre o analógico esquerdo. A navegação mantém um eixo por vez, com zona morta e repetição após 360 ms, acelerando após 1,4 s.
+- Biblioteca, Configurações e Recursos permitem trocar de categoria sem LB/RB. Use cima e baixo na barra lateral e direita ou A para entrar. Em Configurações, pressione cima na primeira opção para chegar à barra.
+- A navegação também funciona na consulta durante downloads e nas listas do player FFmpeg. O analógico fora dos menus do player não troca de canal.
+
 ## V0.3.91 Alpha — IPTV, transferências e biblioteca
 
 - O leitor IPTV usa um buffer circular de 128 KiB. A troca de canais e a lista do player FFmpeg filtram formatos incompatíveis antes de trocar a seleção.

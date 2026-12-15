@@ -3020,6 +3020,8 @@ std::string ConsoleHome::Press(Key key) {
     }
     if(GridListing()){
         if(gridFilter_){
+            if(layout_&&key==Right){gridFilter_=false;notice_.clear();return "";}
+            if(layout_&&key==Left)return "";
             if(key==Left||key==Right||(layout_&&(key==Up||key==Down))){
                 const int target=std::max(0,std::min(8,subtab_+((key==Right||key==Down)?1:-1)));
                 if(target!=subtab_){subtab_=target;row_=0;Rebuild();}
@@ -5265,6 +5267,9 @@ void ConsoleHome::DrawContents(HomeCanvas& c,const std::string& clock,int64_t no
         "A Detalhes | X Downloads | B Voltar | Y Atualizar | BACK Fontes";
         InfinityButtons::Strip(c,45,674,commands,19,White,1190);return;
     }
+    if(appearanceEditor_&&!libraryPathsPage_&&CategoryFocused()){
+        InfinityButtons::Strip(c,45,674,"A Entrar | B Voltar às opções | LB/RB Categoria",18,White,1190);return;
+    }
     if(appearanceEditor_&&!libraryPathsPage_){InfinityButtons::Strip(c,45,674,resourcesOpen_?"A Alterar | B Voltar | LB/RB Categoria | Y Recarregar":layoutPreview_?"B Voltar da previa":"A Alterar | B Voltar | X Padrao | Y Salvar | LB/RB Categoria | BACK Previa | L3 Guia",16,White,1190);return;}
     if(homeEditing_){InfinityButtons::Strip(c,45,674,"X Restaurar | Y Salvar | B Cancelar",19,White,1190);return;}
     if(importPreview_){InfinityButtons::Strip(c,45,674,"A Importar | B Cancelar",19,White,1190);return;}
@@ -5825,6 +5830,13 @@ void ConsoleHome::LoadResources(){
     }
 }
 void ConsoleHome::PressResources(Key key){
+    if(resourceRail_){
+        if(key==Right||key==Accept||key==Back){resourceRail_=false;notice_.clear();return;}
+        if(key==Up||key==Down)key=key==Up?PageUp:PageDown;
+        else if(key!=PageUp&&key!=PageDown)return;
+    }else if(key==Left){
+        resourceConfirm_=false;resourceRail_=true;notice_.clear();return;
+    }
     const auto& rows=resources[resourceGroup_].items;
     unsigned count=0;while(count<6&&rows[count].name)++count;
     notice_.clear();
@@ -5862,13 +5874,14 @@ void ConsoleHome::PressResources(Key key){
 }
 void ConsoleHome::DrawResources(HomeCanvas& c)const{
     c.TextFit(48,82,"Recursos",36,White,600);
-    c.TextFit(48,133,"Escolha uma categoria com LB e RB",18,Muted,750);
+    c.TextFit(48,133,resourceRail_?"Cima/baixo muda a categoria   |   Direita ou A abre as opções":"Esquerda abre as categorias   |   LB/RB troca a categoria",18,Muted,750);
     const int icons[]={23,14,7,8,InfinityIcons::Avatar,3};
     c.GroupGlass(45,178,324,392);
     c.GroupGlass(384,178,844,392);
     for(unsigned i=0;i<resourceGroups;++i){
         const int y=189+i*62;
         const bool here=i==resourceGroup_;
+        if(here&&resourceRail_)c.SeriesFocus(53,y,308,55);
         if(here){c.Translucent(53,y,308,55,Lime,25,9);c.Box(53,y+12,4,31,Lime,2);}
         InfinityIcons::Draw(c,icons[i],69,y+14,27,here?Lime:Muted);
         c.TextFit(110,y+15,resources[i].name,19,here?White:Muted,245);
@@ -5877,7 +5890,7 @@ void ConsoleHome::DrawResources(HomeCanvas& c)const{
         const auto& r=resources[resourceGroup_].items[i];if(!r.name)break;
         const int y=189+i*62;
         const bool enabled=resourceEnabled_[i],available=resourceAvailable_[i];
-        if(i==resourceRow_)c.SeriesTile(395,y,821,55,true);
+        if(i==resourceRow_&&!resourceRail_)c.SeriesTile(395,y,821,55,true);
         else if(i)c.Translucent(416,y-4,775,1,White,30);
         c.TextFit(420,y+14,r.name,20,available?White:Muted,438);
         const std::string state=available?(enabled?"Ativado":"Desativado"):(enabled?"Salvo / indisponível":"Indisponível");
@@ -5940,7 +5953,7 @@ void ConsoleHome::OpenSettings(bool returnHome){
     appearanceDraft_=appearance_;clockDraft_=clockSettings_;themeDraft_=theme_;
     layoutDraft_=layout_;gridDraft_=gridPreference_;languageDraft_=language_;
     idleDraft_=idleMinutes_;safeAreaDraft_=safeArea_;
-    settingsCategory_=appearanceRow_=0;settingsReturnHome_=returnHome;
+    settingsRail_=resourceRail_=false;settingsCategory_=appearanceRow_=0;settingsReturnHome_=returnHome;
     layoutPreview_=false;appearanceEditor_=true;settingsReturnSystem_=false;settingsChild_=false;wallpaperDirty_=true;notice_.clear();
 }
 void ConsoleHome::ReturnToSettings(){
@@ -5956,6 +5969,11 @@ bool ConsoleHome::SettingsDirty()const{
 void ConsoleHome::PressAppearance(Key key){
     if(resourcesOpen_){PressResources(key);return;}
     if(layoutPreview_){if(key==Back||key==Search)layoutPreview_=false;return;}
+    if(settingsRail_){
+        if(key==Right||key==Accept||key==Back){settingsRail_=false;notice_.clear();return;}
+        if(key==Up||key==Down)key=key==Up?PageUp:PageDown;
+        else if(key!=PageUp&&key!=PageDown)return;
+    }else if(key==Up&&appearanceRow_==0){settingsRail_=true;notice_.clear();return;}
     if(key==Back){
         if(SettingsDirty()&&notice_!="Alteracoes nao salvas. B descarta; Y salva."){
             notice_="Alteracoes nao salvas. B descarta; Y salva.";return;
@@ -5995,7 +6013,7 @@ void ConsoleHome::PressAppearance(Key key){
             default:
                 if(key!=Accept)return;
                 if(SettingsDirty()){notice_="Salve com Y antes de abrir outro painel.";return;}
-                if(id==StResources){resourcesOpen_=true;resourceGroup_=resourceRow_=0;LoadResources();return;}
+                if(id==StResources){resourcesOpen_=true;resourceRail_=false;resourceGroup_=resourceRow_=0;LoadResources();return;}
                 if(id==StPaths){OpenLibraryPaths();return;}
                 appearanceEditor_=false;settingsChild_=true;
                 if(id==StPower){powerPage_=true;powerConfirm_=ConsolePower::Confirmation();return;}
@@ -6043,6 +6061,7 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
     for(unsigned i=0;i<SettingsGroupCount;++i){
         const int y=174+int(i)*54;const bool selected=i==settingsCategory_;
         if(selected){
+            if(settingsRail_)c.SeriesFocus(52,y,262,48);
             c.Translucent(52,y,262,48,Lime,27,9);
             c.Box(52,y+9,4,30,Lime,2);
         }
@@ -6061,7 +6080,7 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
     const int rowIcons[]={10,25,46,23,1,23,32,20,20,25,46,11,10,42,14,7,42,11,14};
     for(unsigned i=0;i<group.count;++i){
         const auto& row=SettingsRows[group.rows[i]];const int y=218+int(i)*62;
-        const bool selected=i==appearanceRow_,link=row.id==StPaths||row.id>=StStorage;
+        const bool selected=i==appearanceRow_&&!settingsRail_,link=row.id==StPaths||row.id>=StStorage;
         if(selected)c.SeriesTile(346,y,535,55,true,215);
         else if(i)c.Translucent(359,y-3,508,1,Muted,34);
         InfinityIcons::Draw(c,rowIcons[row.id],358,y+14,26,selected?Lime:White);
@@ -6073,6 +6092,14 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
     c.SeriesTile(904,164,330,450,false,210);
     InfinityIcons::Draw(c,rowIcons[selected.id],922,181,35,Lime);
     c.TextFit(967,185,c.Tr("Opções"),20,White,250);
+    if(settingsRail_){
+        c.TextFit(921,236,c.Tr(group.name),22,White,298);
+        for(unsigned i=0;i<group.count;++i)
+            c.TextFit(921,284+i*40,c.Tr(SettingsRows[group.rows[i]].name),17,Muted,294);
+        c.TextFit(921,552,"Direita ou A para entrar",18,Lime,294);
+        c.TextFit(48,627,"Cima/baixo muda a categoria   |   Direita ou A abre as opções",17,Muted,1170);
+        return;
+    }
     c.TextFit(921,236,c.Tr(selected.name),22,White,298);
     // Word wrap without allocating a second framebuffer; max three help lines.
     const std::string help=c.Tr(selected.help);std::string line;unsigned y=279;
@@ -6095,7 +6122,7 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
         c.TextFit(935,511,c.Tr("BACK: Previa da Home"),17,Lime,280);
     }else c.TextFit(921,445,c.Tr(selected.id==StPaths||selected.id>=StStorage?"A: Abrir painel":"A / Esq / Dir: Alterar"),19,Lime,298);
     c.TextFit(921,565,c.Tr(SettingsDirty()?"Alteracoes nao salvas":"Configuracoes salvas"),17,SettingsDirty()?Lime:Muted,298);
-    c.TextFit(48,627,c.Tr("LB/RB: categorias | Cima/baixo: opcoes | Esq/dir: alterar"),17,Muted,1170);
+    c.TextFit(48,627,"Cima na primeira opção abre categorias   |   Esq/dir altera   |   LB/RB troca categoria",17,Muted,1170);
 }
 
 void ConsoleHome::DrawModernHome(HomeCanvas& c,unsigned style,bool preview)const{
@@ -6291,7 +6318,7 @@ void ConsoleHome::DrawGameGrid(HomeCanvas& c)const{
         }
         c.Text(1060,597,number(first/GameGrid::Page+1)+"/"+number((count+GameGrid::Page-1)/GameGrid::Page),17,Lime,170);
     }
-    const char* help=section_==Library?(gridFilter_?(rail?"Cima/Baixo Categorias | A Jogos":"Esq/Dir Categorias | A/baixo Jogos"):"Direções Capas | Cima na primeira fila para categorias"):"Direcoes Capas | A Detalhes | X Favorito";
+    const char* help=section_==Library?(gridFilter_?(rail?"Cima/Baixo Categorias | Direita ou A Jogos":"Esq/Dir Categorias | A/baixo Jogos"):"Direções Capas | Cima na primeira fila para categorias"):"Direcoes Capas | A Detalhes | X Favorito";
     if(!count&&rail){c.SeriesTile(307,191,920,385,false);c.TextFit(330,244,c.Tr("Nenhum item nesta seção."),26,Muted,870);}
     c.TextFit(45,597,c.Tr(help),17,Muted,1000);
     if(rail)c.TextFit(45,622,subtab_==8?"START Buscar | LB Ocultar | RB Subir fixado | BACK Descer fixado":subtab_==5?"START Buscar | LB Proxima colecao | RB Gerenciar | BACK Ordenar":"START Buscar | LB Ocultar | RB Colecoes | BACK Ordenar",17,Muted,1180);
