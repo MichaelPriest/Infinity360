@@ -20,6 +20,22 @@ int main(){
     const std::string base="https://example.invalid/live/index.m3u8";
     const auto first=Playlist(10,{"a","b","c"}),second=Playlist(11,{"b","c","d"}),third=Playlist(12,{"c","d","e"},true);
     List l;if(Parse(base,first,l)||!Parse(base,first,l,true)||l.sequence!=10||l.target!=2)return 1;
+    const std::string signedUrl="https://example.invalid:8443/live/23?token=a%2Bb&output=M3U8";
+    if(!PlaylistUrl(signedUrl)||Hint("http://test.invalid/live/u/p/42?token=x")!=StreamHint::Transport||
+       Hint("http://test.invalid/stream.php?format=mpegts")!=StreamHint::Transport||
+       PlaylistUrl(base+"#position")||PlaylistUrl("http://test.invalid/a.ts?format=hls")||
+       PlaylistUrl("http://test.invalid/a?sig=output=hls")||PlaylistUrl("http://test.invalid/a?output=ts&format=hls")||
+       Hint("http://test.invalid/live/12?output=mp4")!=StreamHint::Unknown)return 1;
+    bool exact=false;
+    VodReader<Reader> signedReader([&](const std::string& url,bool playlist){
+        if(playlist){exact=url==signedUrl;return std::make_unique<Reader>(Reader{first});}
+        return std::make_unique<Reader>(Reader{"payload"});
+    },[](unsigned){return true;});
+    if(!signedReader.Start(signedUrl,1000000,true)||!exact)return 1;
+    List nested;
+    if(!Parse(signedUrl,"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=400000\nlow?format=hls\n",nested)||
+       nested.variants.size()!=1||nested.variants.front().url!="https://example.invalid:8443/live/low?format=hls")return 1;
+    if(!Parse(signedUrl,"#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nsegment?output=ts\n#EXT-X-ENDLIST\n",nested))return 1;
     unsigned requests=0,waits=0,attempts=0;
     std::map<std::string,unsigned> hits;
     auto open=[&](const std::string& url,bool playlist)->std::unique_ptr<Reader>{

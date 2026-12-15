@@ -40,7 +40,7 @@ inline bool Supports(const std::string& path){
     if(url.Parse(path)){
 #ifdef INFINITY_AV_NETWORK
         const auto target=url.target.substr(0,url.target.find('?'));
-        return path.find('#')==std::string::npos&&(Suffix(target,".ts")||Suffix(target,".m3u8")||Suffix(target,".mp4")||ProgramStream(target));
+        return path.find('#')==std::string::npos&&(Suffix(target,".ts")||Suffix(target,".m3u8")||Suffix(target,".mp4")||ProgramStream(target)||CloudHls::Hint(path)!=CloudHls::StreamHint::Unknown);
 #else
         return false;
 #endif
@@ -115,7 +115,7 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
     });
     if(remoteSource){
         if(!Enabled(root))return "Habilite enable-iptv-playback.txt.";
-        if(CloudHls::Extension(path,".m3u8")){
+        if(CloudHls::PlaylistUrl(path)){
             unsigned cap=TvPreferences::Cap(root);
             if(!cap)return "Limite HLS invalido (100000 a 4000000 bps).";
             userHlsCap=cap;
@@ -183,7 +183,7 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
     std::string qualityHint;
     bool liveMetadata=remoteSource&&duration<=0;
 #ifdef INFINITY_AV_NETWORK
-    if(CloudHls::Extension(path,".m3u8")&&!hls.Live())liveMetadata=false;
+    if(CloudHls::PlaylistUrl(path)&&!hls.Live())liveMetadata=false;
 #endif
     const bool canZap=bool(zap)&&liveMetadata;
 #ifdef INFINITY_AV_NETWORK

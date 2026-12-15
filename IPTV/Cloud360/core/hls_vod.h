@@ -18,6 +18,40 @@ inline bool Extension(const std::string& url,const std::string& ext){
     auto p=Lower(m.target.substr(0,m.target.find('?')));
     return p.size()>=ext.size()&&p.compare(p.size()-ext.size(),ext.size(),ext)==0;
 }
+// Read hints without rewriting the signed request or matching text inside a token.
+enum class StreamHint { Unknown, Hls, Transport };
+inline StreamHint Hint(const std::string& address){
+    MediaUrl url;
+    if(address.find('#')!=std::string::npos||!url.Parse(address))return StreamHint::Unknown;
+    const auto question=url.target.find('?');
+    const auto path=Lower(url.target.substr(0,question));
+    const auto leaf=path.substr(path.find_last_of('/')+1);
+    if(leaf.find('.')!=std::string::npos&&leaf!="stream.php"&&leaf!="live.php")
+        return StreamHint::Unknown;
+    if(question!=std::string::npos){
+        std::istringstream args(Lower(url.target.substr(question+1)));
+        std::string arg;
+        StreamHint selected=StreamHint::Unknown;
+        while(std::getline(args,arg,'&')){
+            const auto eq=arg.find('=');
+            if(eq==std::string::npos)continue;
+            const auto key=arg.substr(0,eq);
+            if(key!="format"&&key!="output")continue;
+            const auto value=arg.substr(eq+1);
+            const auto next=value=="hls"||value=="m3u8"?StreamHint::Hls:
+                value=="ts"||value=="mpegts"?StreamHint::Transport:StreamHint::Unknown;
+            if(next==StreamHint::Unknown||(selected!=StreamHint::Unknown&&selected!=next))return StreamHint::Unknown;
+            selected=next;
+        }
+        if(selected!=StreamHint::Unknown)return selected;
+    }
+    // Numeric live channel endpoints commonly deliver MPEG-TS.
+    return path.compare(0,6,"/live/")==0&&!leaf.empty()&&leaf.find_first_not_of("0123456789")==std::string::npos?
+        StreamHint::Transport:StreamHint::Unknown;
+}
+inline bool PlaylistUrl(const std::string& url){
+    return url.find('#')==std::string::npos&&(Extension(url,".m3u8")||Hint(url)==StreamHint::Hls);
+}
 // Restrict each resource to the original scheme/host/port. No redirects,
 // scheme-relative URLs, dot-segments or fragments in this initial subset.
 inline bool Resolve(const std::string& base,const std::string& uri,std::string& out){
@@ -150,10 +184,10 @@ inline bool Parse(const std::string& base,const std::string& text,List& result,b
         }else{
             std::string url;if(!Resolve(base,line,url))return false;
             if(variant.bandwidth){
-                if(result.variants.size()>=32||!Extension(url,".m3u8"))return false;
+                if(result.variants.size()>=32||!PlaylistUrl(url))return false;
                 variant.url=url;result.variants.push_back(variant);variant=Variant{};
             }else if(duration){
-                if(result.segments.size()>=MaxSegments||(result.init.empty()?!Extension(url,".ts"):(!Extension(url,".m4s")&&!Extension(url,".mp4"))))return false;
+                if(result.segments.size()>=MaxSegments||(result.init.empty()?(!Extension(url,".ts")&&Hint(url)!=StreamHint::Transport):(!Extension(url,".m4s")&&!Extension(url,".mp4"))))return false;
                 result.segments.push_back(url);duration=false;
             }else return false;
         }
@@ -217,7 +251,7 @@ public:
     explicit VodReader(Open open,Wait wait={}):open_(std::move(open)),wait_(std::move(wait)){}
     bool Start(const std::string& url,unsigned cap,bool allowLive=false){
         if(started_)return false;started_=true;allowLive_=allowLive;initialCap_=cap;
-        if(!Extension(url,".m3u8"))return false;
+        if(!PlaylistUrl(url))return false;
         playlist_=url;
         List list;if(!FetchInitial(playlist_,list))return false;
         if(!list.variants.empty()){

@@ -1,5 +1,10 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.89 Alpha — Endereços IPTV sem extensão
+
+- O player FFmpeg reconhece format ou output com hls, m3u8, ts ou mpegts em caminhos sem extensão, live.php e stream.php. Canais numéricos em /live/ sem indicação de formato seguem para MPEG-TS.
+- O leitor HLS aceita variantes e segmentos TS identificados por esses parâmetros, mantendo a origem da playlist e a URL assinada.
+
 ## V0.3.88 Alpha — Fontes personalizadas
 
 - IPTV aceita servidores HTTP e HTTPS sem arquivo de modo. X em Fontes permite voltar ao modo restrito.
