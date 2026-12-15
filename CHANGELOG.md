@@ -1,5 +1,10 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.94 Alpha — Teste de controle
+
+- Configurações > Controles > Testar controle mostra botões, gatilhos, eixos e direção usada pelo menu. BACK encerra o teste.
+- As leituras físicas do analógico esquerdo permanecem visíveis no teste mesmo em modo Só D-pad. Os marcadores de botões são limpos ao trocar de controle.
+
 ## V0.3.93 Alpha — Configurações do controle
 
 - Configurações > Controles ajusta a sensibilidade do analógico esquerdo, a repetição e a aceleração. Só D-pad ignora o eixo esquerdo inclusive ao escolher o controle ativo no XSDK.

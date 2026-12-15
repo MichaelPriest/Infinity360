@@ -63,6 +63,7 @@ int main(){
         Reader reader;reader.DigitalOnly(true);INPUT_STATE sample{};
         connected[0]=true;pads[0].gamepad.thumb_lx=32000;
         assert(!reader.Read(&sample)&&!MenuButtons(sample));
+        assert(reader.Raw().thumb_lx==32000&&sample.gamepad.thumb_lx==0);
         pads[0].gamepad.buttons=INPUT_GAMEPAD_DPAD_DOWN;
         assert(!reader.Read(&sample)&&MenuButtons(sample)==INPUT_GAMEPAD_DPAD_DOWN);
         connected[0]=false;pads[0]={};

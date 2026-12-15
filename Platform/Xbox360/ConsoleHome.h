@@ -72,6 +72,13 @@ public:
     unsigned IdleMinutes()const{return idleMinutes_;}
     unsigned Language()const{return language_;}
     bool AnimationsEnabled()const{return (appearanceEditor_?appearanceDraft_:appearance_).animations!=0;}
+    struct PadSample {
+        int slot=-1;
+        unsigned buttons=0,direction=0;
+        int lx=0,ly=0,rx=0,ry=0,lt=0,rt=0;
+    };
+    bool TestingPad()const{return testingPad_;}
+    bool ObservePad(const PadSample& input);
     uint64_t VisualScene()const;
     const NavigationSettings& Navigation()const{return appearanceEditor_?navigationDraft_:navigation_;}
     bool CategoryFocused()const{
@@ -553,6 +560,10 @@ private:
     bool SettingsDirty()const;
     void PressAppearance(Key key);
     bool resourcesOpen_=false,resourceConfirm_=false;
+    bool testingPad_=false;
+    PadSample padSample_;
+    unsigned padSeen_=0;
+    void DrawPadTest(HomeCanvas&)const;
     NavigationSettings navigation_,navigationDraft_;
     unsigned resourceGroup_=0,resourceRow_=0;
     bool settingsRail_=false,resourceRail_=false;

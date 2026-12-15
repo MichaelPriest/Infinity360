@@ -17,7 +17,7 @@ template<class T> void drop(T*& object) { if(object) object->Release(); object=0
 struct Vertex { float x,y,u,v; };
 const Vertex screen[]={{-1,1,0,0},{1,1,1,0},{-1,-1,0,1},{1,-1,1,1}};
 
-WORD buttons();
+WORD buttons(ConsoleHome::PadSample* sample=nullptr);
 bool stopMovie() { return (buttons() & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_BACK)) != 0; }
 class LocalMovie {
     IXAudio2* audio_;
@@ -289,10 +289,13 @@ std::string DownloadNative(const StoreItem& item,HomeCanvas& canvas,Presenter& v
     return "Download cancelado.";
 }
 MenuNavigation navigation;
-WORD buttons() {
+WORD buttons(ConsoleHome::PadSample* sample) {
     XINPUT_STATE s;
     if(XInputGetState(0,&s)!=ERROR_SUCCESS){navigation.Reset();return 0;}
-    return navigation.Buttons(s.Gamepad.wButtons,s.Gamepad.sThumbLX,s.Gamepad.sThumbLY);
+    const auto& g=s.Gamepad;
+    const WORD result=navigation.Buttons(g.wButtons,g.sThumbLX,g.sThumbLY);
+    if(sample)*sample={0,g.wButtons,unsigned(result&15),g.sThumbLX,g.sThumbLY,g.sThumbRX,g.sThumbRY,g.bLeftTrigger,g.bRightTrigger};
+    return result;
 }
 }
 
@@ -310,8 +313,15 @@ int main() {
     DashboardMotion motion;
     for(;;) {
         navigation.Configure(menu.Navigation());
-        const WORD b=buttons();
+        ConsoleHome::PadSample sample;
+        const WORD b=buttons(&sample);
         WORD edge=navigation.Edges(b,previous,GetTickCount(),false);
+        bool padChanged=false;
+        if(menu.TestingPad()){
+            padChanged=menu.ObservePad(sample);
+            if(edge&XINPUT_GAMEPAD_BACK){menu.Press(ConsoleHome::Context);navigation.Suppress();padChanged=true;}
+            edge=0;
+        }
         // BACK is the contextual options menu, not an immediate exit.
         const bool guideEdge=(edge&XINPUT_GAMEPAD_LEFT_THUMB)!=0;
         if(guideEdge){menu.Press(ConsoleHome::GlobalGuide);edge=0;}
@@ -346,7 +356,7 @@ int main() {
         const auto animation=motion.Sample(motionNow,menu.AnimationsEnabled());
         canvas.SetFeaturedAnimation(animation.featured);
         canvas.SetFocusAnimation(animation.focus);canvas.SetSceneAnimation(animation.scene);
-        if(uiInput || animation.redraw || transferChanged || minute!=time.wMinute) {
+        if(padChanged || uiInput || animation.redraw || transferChanged || minute!=time.wMinute) {
             char clock[12]; std::sprintf(clock,"%02u:%02u",unsigned(time.wHour),unsigned(time.wMinute));
             minute=time.wMinute; menu.Draw(canvas,clock);
             if(!video.Show(canvas)) return 3;

@@ -193,6 +193,11 @@ static int captureScreens(const char* atlas,const char* destination) {
         ok=save("111-aparencia",ui)&&ok;
         ui.Press(ConsoleHome::PageUp);
         ok=save("123-controles",ui)&&ok;
+        for(int i=0;i<3;++i)ui.Press(ConsoleHome::Down);
+        ui.Press(ConsoleHome::Accept);assert(ui.TestingPad());
+        ui.ObservePad({0,0x1100,8,24200,8300,-12800,-9600,153,229});
+        ok=save("124-teste-controle",ui)&&ok;
+        ui.Press(ConsoleHome::Context);
         ui.Press(ConsoleHome::PageDown);
         ui.Press(ConsoleHome::Up);
         ok=save("121-categorias-config",ui)&&ok;
@@ -500,6 +505,16 @@ int main(int argc,char** argv) {
         };
         ConsoleHome app(p.string()+"/",{});app.Load();open(app);
         assert(app.Navigation().Encode()=="111");
+        for(int i=0;i<3;++i)app.Press(ConsoleHome::Down);
+        app.Press(ConsoleHome::Accept);assert(app.TestingPad());
+        assert(app.ObservePad({2,0x2000,0,-32768,32767,0,0,255,0}));
+        assert(!app.ObservePad({2,0x2000,0,-32768,32767,0,0,255,0}));
+        assert(app.ObservePad({}));
+        for(auto k:{ConsoleHome::GlobalGuide,ConsoleHome::Accept,ConsoleHome::Back,ConsoleHome::Refresh,ConsoleHome::Right})
+            assert(app.Press(k).empty()&&app.TestingPad());
+        assert(!app.RemoteAllowed(ConsoleHome::Accept));
+        app.Press(ConsoleHome::Context);assert(!app.TestingPad());
+        app.Press(ConsoleHome::Down);
         app.Press(ConsoleHome::Right);app.Press(ConsoleHome::Right);
         app.Press(ConsoleHome::Down);app.Press(ConsoleHome::Right);
         app.Press(ConsoleHome::Down);app.Press(ConsoleHome::Left);

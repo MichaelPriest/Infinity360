@@ -301,9 +301,18 @@ int main(){
         const bool systemUiOpen=xsdk_system_ui_open()||XamIsUIActive();
         uint16_t edge=navigation.Edges(buttons,previous,static_cast<uint32_t>(TransferRate::Now()),systemUiOpen);
         if(inputTrace.Observe(frame,InfinityPad::Shared().Slot(),inputResult,input,buttons,rawEdge,edge,systemUiOpen))dirty=true;
+        if(menu.TestingPad()){
+            const auto& g=InfinityPad::Shared().Raw();
+            ConsoleHome::PadSample sample;
+            if(!systemUiOpen&&inputResult==ERROR_SUCCESS)
+                sample={InfinityPad::Shared().Slot(),g.buttons,unsigned(buttons&15),g.thumb_lx,g.thumb_ly,g.thumb_rx,g.thumb_ry,g.left_trigger,g.right_trigger};
+            if(menu.ObservePad(sample))dirty=true;
+            if(edge&INPUT_GAMEPAD_BACK){menu.Press(ConsoleHome::Context);navigation.Suppress();dirty=true;}
+            edge=0;
+        }
         bool remoteStoreJob=false;
 #ifdef INFINITY_MENU_FFMPEG
-        if(dashboardRemoteEnabled){
+        if(dashboardRemoteEnabled&&!menu.TestingPad()){
             const auto now=TransferRate::Now();
             if(dashboardRemote.Address().empty()&&(!remoteRetry||now>=remoteRetry)){if(dashboardRemote.Start(dir))menu.LoadRemoteStore();remoteRetry=now+5000;}
             ConsoleHome::Key remoteKey=ConsoleHome::Back;
@@ -830,7 +839,7 @@ int main(){
         if(dirty&&idleScreen.Active())IdleScreen::Draw(canvas,idleScreen.Step());
         else if(dirty){
             menu.Draw(canvas,clock.empty()?"--:--":clock);
-            if(!menu.ApprovedHeader()){canvas.Text(920,678,"INFINITY 360",16,LIME,300);}
+            if(!menu.TestingPad()&&!menu.ApprovedHeader()){canvas.Text(920,678,"INFINITY 360",16,LIME,300);}
 
             if(!launchNotice.empty()){
                 canvas.NoticeSurface(40,590,1200,38);
@@ -844,7 +853,7 @@ int main(){
                 canvas.Text(210,392,"A Confirmar | B Cancelar | retorna pela dashboard do console",20,LIME,850);
             }
         }
-        if(dirty&&inputTrace.Enabled())inputTrace.Draw(canvas);
+        if(dirty&&!menu.TestingPad()&&inputTrace.Enabled())inputTrace.Draw(canvas);
         if(!p.Show(canvas,dirty)){ok=false;break;}
         dirty=false;
         if(capture&&pendingLaunch.empty()){
