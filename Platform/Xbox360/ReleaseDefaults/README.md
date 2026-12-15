@@ -6,6 +6,14 @@ A lista inicial inclui TV Câmara, TV Senado e TV Brasil. O pacote principal inc
 
 Plugins locais: instale um XEX autorizado e seu manifesto em MenuPreview/Plugins ou na pasta Plugins da aplicação. Plugins residentes são inventariados via launch.ini; não são carregados automaticamente. FTP, SMB, montagem de pacotes e controle de energia mantêm suas configurações e limites próprios. Nenhum plugin proprietário é distribuído.
 
+## Controle e configurações
+
+Abra o Guide com L3 e selecione Configurações > Sistema > Recursos. LB e RB mudam de grupo. Use cima e baixo para escolher o recurso, A duas vezes para confirmar e B para cancelar. A indicação de recurso habilitado representa a preferência gravada. Alguns serviços só iniciam ao reabrir a dash.
+
+Para trocar de controle, deixe os dois em repouso e use o direcional, o analógico esquerdo ou L3 no novo controle. Se o controle desconectar durante uma confirmação, faça a seleção novamente. O diagnóstico de entrada mostra o slot XAM de 0 a 3 e exibe -1 quando nenhum controle está conectado.
+
+No IPTV, use o analógico esquerdo ou o direcional para navegar no Guide, na lista de canais ou na seleção de qualidade. Durante a reprodução sem menus, o analógico não troca de canal nem avança o vídeo.
+
 ## Listas IPTV adicionais
 
 Copie listas M3U/M3U8 autorizadas em MenuPreview/Listas (TV, Filmes, Series, Animes, Desenhos, Nexus e Series360), ou nas pastas IPTV, Nexus, Series360, Cinema e Andromeda. A descoberta percorre até três níveis internos, 128 diretórios e 512 listas. Abra Cloud360 > Fontes e selecione a lista; Y atualiza a descoberta. Cada catálogo é carregado separadamente para preservar caminhos relativos, logos e XMLTV. Os endereços continuam sujeitos à política de rede e compatibilidade do player. Referências externas sem integração não são reproduzidas. Não inclui listas proprietárias nem credenciais.
@@ -18,7 +26,7 @@ O pacote unificado inclui infinity360-iptv-network.txt com OPEN. Em Cloud360 > F
 
 Sistema > Discos > START abre Pastas de varredura XEX. X habilita/desabilita; esquerda/direita ajustam profundidade individual de 0 (somente pasta) a 16; Y varre novamente; A abre Arquivos, onde Esquerda na pasta registra/remove caminhos personalizados. LB/RB alterna entre XEX e pacotes GOD/XBLA. No gerenciador de arquivos, Esquerda abre a confirmação: A alterna raiz XEX e X alterna raiz de pacotes. A raiz de pacotes deve conter diretórios TitleID/Tipo (por exemplo, 4D5307E6/00007000). Pacotes importados pela dashboard mantêm sua busca própria; apenas a indexação é alterada.
 
-Em **Sistema > Plugins > R3**, use LB/RB para alternar entre Utilitários, Filtros, Ordenação e Legendas. Y atualiza os arquivos disponíveis. A seleção de filtros, ordenação e legendas dura a sessão.
+Em **Sistema > Plugins > BACK > Scripts Lua**, use LB/RB para alternar entre Utilitários, Filtros, Ordenação e Legendas. Y atualiza os arquivos disponíveis. A seleção de filtros, ordenação e legendas dura a sessão.
 
 | Categoria | Pasta em MenuPreview | Controle |
 | --- | --- | --- |
@@ -37,11 +45,11 @@ START em Scripts Lua abre o repositório local. A instala e X remove com confirm
 
 V0.3.17: catálogo V2 permite baixar fontes HTTPS ausentes ou inválidas por entrada confirmada. Reutiliza HTTPS da Store (host exato, TLS, CA e tamanho/SHA-256). Não sobrescreve destino existente. Y relê manifesto local; sincronização de novos manifestos pendente.
 
-V0.3.18: R3 no repositório sincroniza um manifesto fixado em source.tsv, com confirmação, TLS e SHA-256. Cache remoto separado; catálogo local de fallback. Para novas versões do catálogo, configure um novo pin confiável. Nenhuma instalação automática.
+V0.3.18: BACK > Sincronizar manifesto HTTPS no repositório sincroniza um manifesto fixado em source.tsv, com confirmação, TLS e SHA-256. Cache remoto separado; catálogo local de fallback. Para novas versões do catálogo, configure um novo pin confiável. Nenhuma instalação automática.
 
 V0.3.19: A atualiza scripts gerenciados com recibo SHA-256 e backup da primeira versão. LB restaura a original com confirmação. Scripts modificados ou antigos sem recibo não são sobrescritos; X remove apenas correspondência exata ao catálogo e seu backup gerenciado. Sem execução automática.
 
-V0.3.20: sources.tsv configura até sete repositórios adicionais; RB seleciona fonte, R3 sincroniza com confirmação. Cada fonte tem cache próprio, pin SHA-256 e prefixo de nomes instalados. Cadastro por arquivo local; nenhuma fonte externa distribuída.
+V0.3.20: sources.tsv configura até sete repositórios adicionais; RB seleciona fonte, BACK > Sincronizar manifesto HTTPS sincroniza com confirmação. Cada fonte tem cache próprio, pin SHA-256 e prefixo de nomes instalados. Cadastro por arquivo local; nenhuma fonte externa distribuída.
 
 ## Teste de internet
 

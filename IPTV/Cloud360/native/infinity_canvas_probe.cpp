@@ -261,6 +261,7 @@ int main(){
     if(!p.Open()){xsdk_log_write("FAIL: menu presenter open");p.Close();return 3;}
     p.safeArea=menu.SafeArea();
     XsdkInputTrace inputTrace(dir);
+    unsigned padGeneration=InfinityPad::Shared().Generation();
     const uint16_t keys[]={INPUT_GAMEPAD_DPAD_LEFT,INPUT_GAMEPAD_DPAD_RIGHT,
         INPUT_GAMEPAD_DPAD_UP,INPUT_GAMEPAD_DPAD_DOWN,INPUT_GAMEPAD_A,
         INPUT_GAMEPAD_B,INPUT_GAMEPAD_X,INPUT_GAMEPAD_Y,INPUT_GAMEPAD_LEFT_SHOULDER,INPUT_GAMEPAD_RIGHT_SHOULDER,
@@ -282,11 +283,20 @@ int main(){
         if(frame%60==0){const auto value=menu.ClockLabel(std::time(nullptr));if(clock!=value){clock=value;dirty=true;}}
         INPUT_STATE input{};
         const unsigned inputResult=InfinityPad::Read(&input);
+        if(padGeneration!=InfinityPad::Shared().Generation()){
+            padGeneration=InfinityPad::Shared().Generation();
+            previous=0;
+            menu.ControllerChanged();
+            if(!pendingLaunch.empty()){
+                pendingLaunch.clear();pendingPackage=false;launchNotice="Controle alterado. Lancamento cancelado.";
+            }
+            dirty=true;
+        }
         const uint16_t buttons=InfinityPad::MenuButtons(input);
         const unsigned rawEdge=buttons&~previous;
         const bool systemUiOpen=xsdk_system_ui_open()||XamIsUIActive();
         uint16_t edge=InfinityPad::MenuEdges(buttons,previous,systemUiOpen);
-        if(inputTrace.Observe(frame,inputResult,input,buttons,rawEdge,edge,systemUiOpen))dirty=true;
+        if(inputTrace.Observe(frame,InfinityPad::Shared().Slot(),inputResult,input,buttons,rawEdge,edge,systemUiOpen))dirty=true;
         bool remoteStoreJob=false;
 #ifdef INFINITY_MENU_FFMPEG
         if(dashboardRemoteEnabled){

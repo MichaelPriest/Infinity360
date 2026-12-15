@@ -2,9 +2,9 @@
 
 ![INFINITY 360](Platform/Xbox360/Assets/infinity-header.png)
 
-**Dashboard open-source para Xbox 360 · V0.3.84 Alpha (código-fonte)**
+**Dashboard open-source para Xbox 360 · V0.3.85 Alpha (código-fonte)**
 
-**Controle:** L3 abre o Guide; BACK abre as opções da tela (A seleciona, B fecha); R3 sozinho não executa ações. L3+R3 captura tela no presenter XSDK. Durante IPTV XSDK, START fixa o HUD e L3 abre o Guide de consulta; outras funções exigem sair da reprodução.
+**Controle** — L3 abre o Guide e BACK mostra as opções da tela. A seleciona e B fecha. L3+R3 captura a tela no XSDK. Para assumir a navegação com outro controle, solte o anterior e use o direcional, o analógico esquerdo ou L3 no novo controle. A troca cancela confirmações pendentes. No IPTV, L3 abre o Guide de consulta e START abre a lista de canais quando disponível ou alterna os controles da reprodução.
 
 Interface nativa HD 1280×720, com suporte a capas 480×720 e fundos 1280×720, inspirada no Xbox Series, com navegação por controle, biblioteca, IPTV, gerenciamento de conteúdo e personalização. Anteriormente AuroraX; Cloud360 IPTV mantém sua identidade.
 

@@ -28,7 +28,7 @@
 namespace XsdkAv {
 inline bool Cancelled(){
     INPUT_STATE state{};
-    return InfinityPad::Read(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK));
+    return InfinityPad::ReadPlayback(&state)==ERROR_SUCCESS&&(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK));
 }
 inline std::string Lower(std::string s){for(char& c:s)if(c>='A'&&c<='Z')c+=32;return s;}
 inline bool Suffix(const std::string& path,const std::string& ext){
@@ -172,7 +172,7 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
     CloudReadClock playbackClock;
     auto wall=[&](){return std::chrono::duration_cast<std::chrono::microseconds>(Clock::now()-start).count();};
     INPUT_STATE initial{};
-    CloudPlaybackControls controls(!remoteSource||duration>0,InfinityPad::Read(&initial)==ERROR_SUCCESS?ControlKeys(initial.gamepad.buttons):0);
+    CloudPlaybackControls controls(!remoteSource||duration>0,InfinityPad::ReadPlayback(&initial)==ERROR_SUCCESS?ControlKeys(initial.gamepad.buttons):0);
     controls.RestoreAudio(audioPreference);
 #ifdef INFINITY_AV_NETWORK
     if(allowSwitch&&!manualCap)hls.ArmRuntimeAdaptation(allowUpgrade?userHlsCap:selectedBitrate);
@@ -190,7 +190,7 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
     if(qualityAvailable)qualityHint=" | Y Qualidade";
 #endif
     PlaybackHud hud;hud.Reveal(wall());PlaybackGuideOverlay guide(drawGuide);
-    unsigned held=InfinityPad::Read(&initial)==ERROR_SUCCESS?initial.gamepad.buttons:0;
+    unsigned held=InfinityPad::ReadPlayback(&initial)==ERROR_SUCCESS?initial.gamepad.buttons:0;
     bool lastHud=true,reportedPlaying=false;
     bool liveAudioFailure=false,showDetails=false;
     CloudQualityMenu qualityMenu;
@@ -255,9 +255,9 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
     while(ok){
         if(!reportedPlaying&&shown&&submitted){reportedPlaying=true;if(onPlaying)onPlaying();}
         INPUT_STATE state{};
-        const bool physicalOk=InfinityPad::Read(&state)==ERROR_SUCCESS;
-        const unsigned physical=physicalOk?state.gamepad.buttons:0;
-        const auto remoteKey=remoteSource&&remoteInput?remoteInput(!physical&&liveMetadata&&shown&&submitted&&!guide.Active()&&!qualityMenu.Active()&&!channelMenu.Active()&&!programme.channel.empty()):TvRemote::Key::None;
+        const bool physicalOk=InfinityPad::ReadPlayback(&state)==ERROR_SUCCESS;
+        const unsigned physical=physicalOk?InfinityPad::PlayerButtons(state,guide.Active()||qualityMenu.Active()||channelMenu.Active()):0;
+        const auto remoteKey=remoteSource&&remoteInput&&!InfinityPad::Playback().Blocked()?remoteInput(!physical&&liveMetadata&&shown&&submitted&&!guide.Active()&&!qualityMenu.Active()&&!channelMenu.Active()&&!programme.channel.empty()):TvRemote::Key::None;
         if(remoteKey==TvRemote::Key::Tune){channelChange=true;break;}
         const unsigned pulse=physical?0:RemoteButtons(remoteKey);
         const bool inputOk=physicalOk||bool(remoteInput);

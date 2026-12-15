@@ -1749,6 +1749,21 @@ bool ConsoleHome::RemoteAllowed(Key key)const{
         return direction||key==Back||key==Accept||key==Refresh||(key==Favorite&&(section_==Library||section_==Recent||section_==Favorites));
     return false;
 }
+void ConsoleHome::ControllerChanged(){
+    // Keep the current screen, but never transfer consent to another pad.
+    powerConfirm_.Cancel();avatarExitConfirm_.Cancel();
+    resourceConfirm_=discConfirm_=pasteConfirm_=scanPathConfirm_=deleteConfirm_=false;
+    libraryRemoveConfirm_=luaRepoConfirm_=luaManifestConfirm_=storeConfirm_=false;
+    storeManageConfirm_=deleteCollectionConfirm_=backupConfirm_=recoverConfirm_=false;
+    archiveTuConfirm_=contentInstallConfirm_=pruneQueueConfirm_=toggleTuConfirm_=false;
+    restoreArchivedConfirm_=coverBatchConfirm_=updateConfirm_=sessionExitConfirm_=false;
+    saveConfirm_=unityConfirm_=artArchiveConfirm_=trainerConfirm_=false;
+#if defined(__XSDK__) && defined(INFINITY_EXPERIMENTAL_SMB_MENU)
+    smbConfirm_=false;
+    if(smbUi_==SmbCredentials)CloseSmbSession();
+#endif
+    notice_.clear();
+}
 std::string ConsoleHome::Press(Key key) {
     if(internet_.Running()){
         if(key==Back||key==GlobalGuide)internet_.Cancel();

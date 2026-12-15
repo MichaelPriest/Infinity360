@@ -142,25 +142,6 @@ static int captureScreens(const char* atlas,const char* destination) {
     ConsoleHome approved(dir,roots);approved.Load();assert(approved.ApprovedHeader());
     ok=save("01-inicio",approved)&&ok;
     {ConsoleHome groups(dir,roots);groups.Load();for(int i=0;i<5;++i)groups.Press(ConsoleHome::Right);groups.Press(ConsoleHome::Accept);ok=save("72-home-grupos",groups)&&ok;groups.Press(ConsoleHome::Back);assert(groups.ApprovedHeader());}
-    {
-        const auto p=root/"Resources";fs::create_directories(p);
-        ConsoleHome dash(p.string()+"/",{});dash.Load();
-        dash.Press(ConsoleHome::GlobalGuide);
-        for(int i=0;i<6;++i)dash.Press(ConsoleHome::Down);
-        dash.Press(ConsoleHome::Accept);
-        for(int i=0;i<4;++i)dash.Press(ConsoleHome::PageDown);
-        dash.Press(ConsoleHome::Down);dash.Press(ConsoleHome::Accept);
-        const auto marker=p/"enable-content-backup.txt";
-        dash.Press(ConsoleHome::Accept);dash.Press(ConsoleHome::Back);
-        assert(!fs::exists(marker));
-        dash.Press(ConsoleHome::Accept);dash.Press(ConsoleHome::Accept);
-        assert(TvPreferences::Read(marker.string())=="ENABLE-CONTENT-BACKUP");
-        dash.Press(ConsoleHome::PageUp);dash.Press(ConsoleHome::Up);
-        dash.Press(ConsoleHome::PageDown);
-        dash.Press(ConsoleHome::Accept);dash.Press(ConsoleHome::Accept);
-        assert(TvPreferences::Read(marker.string())=="DISABLED");
-        dash.Press(ConsoleHome::Back);dash.Press(ConsoleHome::Back);
-    }
     {using namespace ApprovedHome;
      ConsoleHome profile(dir,roots);profile.Load();
      std::vector<std::vector<int>> routes(End);std::vector<bool> seen(End,false);std::vector<int> queue{Home};seen[Home]=true;
@@ -416,6 +397,28 @@ int main(int argc,char** argv) {
     assert(argc==2);
     namespace fs=std::filesystem;
     const auto root=fs::temp_directory_path()/("aurorax-home-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    {
+        const auto p=root/"Resources";fs::create_directories(p);
+        ConsoleHome dash(p.string()+"/",{});dash.Load();
+        dash.Press(ConsoleHome::GlobalGuide);
+        for(int i=0;i<6;++i)dash.Press(ConsoleHome::Down);
+        dash.Press(ConsoleHome::Accept);
+        for(int i=0;i<4;++i)dash.Press(ConsoleHome::PageDown);
+        dash.Press(ConsoleHome::Down);dash.Press(ConsoleHome::Accept);
+        const auto marker=p/"enable-content-backup.txt";
+        dash.Press(ConsoleHome::Accept);dash.Press(ConsoleHome::Back);
+        assert(!fs::exists(marker));
+        dash.Press(ConsoleHome::Accept);dash.ControllerChanged();
+        dash.Press(ConsoleHome::Accept);assert(!fs::exists(marker));
+        dash.Press(ConsoleHome::Back);
+        dash.Press(ConsoleHome::Accept);dash.Press(ConsoleHome::Accept);
+        assert(TvPreferences::Read(marker.string())=="ENABLE-CONTENT-BACKUP");
+        dash.Press(ConsoleHome::PageUp);dash.Press(ConsoleHome::Up);
+        dash.Press(ConsoleHome::PageDown);
+        dash.Press(ConsoleHome::Accept);dash.Press(ConsoleHome::Accept);
+        assert(TvPreferences::Read(marker.string())=="DISABLED");
+        dash.Press(ConsoleHome::Back);dash.Press(ConsoleHome::Back);
+    }
     {const auto p=root/"ApprovedDefault";fs::create_directories(p);
      const std::vector<std::string> noGameRoots;
      ConsoleHome fresh(p.string()+"/",noGameRoots);fresh.Load();assert(fresh.ApprovedHeader());

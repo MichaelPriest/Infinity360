@@ -1,5 +1,13 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.85 Alpha — Controle, diagnóstico de rede e recursos
+
+- Configurações > Sistema > Recursos reúne 35 preferências. A disponibilidade varia conforme a compilação e as funções exportadas pelo console.
+- Sistema > Rede > BACK permite testar DNS e HTTPS com o Open-Meteo. O perfil manual de validação do XSDK inclui SMB, sensores e energia com FFmpeg.
+- O controle ativo pode mudar entre quatro entradas. A troca cancela confirmações pendentes e o diagnóstico mostra o slot atual.
+- O analógico esquerdo navega nos menus do player. Os comandos físicos ficam bloqueados durante a interface oficial do Xbox e até soltar os botões.
+- Testes no computador com entradas simuladas. Compilação XEX e validação no Xbox 360 pendentes.
+
 ## V0.3.84 — Diagnóstico de entrada Xenia
 
 - Diagnóstico opt-in visual e log limitado a 256 registros: resultado XAM, botão bruto, analógico, máscara mapeada, borda antes/depois da UI oficial, despacho e estado idle. Sem alterar o caminho restaurado na V0.3.83.

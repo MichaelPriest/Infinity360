@@ -11,7 +11,7 @@
 #include <cstdio>
 #include <vector>
 namespace XsdkMpeg {
-inline bool RemoteCancelled(){INPUT_STATE input{};return InfinityPad::Read(&input)==ERROR_SUCCESS&&(input.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK));}
+inline bool RemoteCancelled(){INPUT_STATE input{};return InfinityPad::ReadPlayback(&input)==ERROR_SUCCESS&&(input.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK));}
 // Cooperative pull reader. The presenter may advance the transfer without waiting for bytes.
 // One 128 KiB bounded buffer per reader; no worker thread or extra segment allocation.
 class RemoteReader:public MediaReader {
