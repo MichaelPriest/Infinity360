@@ -1,5 +1,10 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.90 Alpha — Recuperação de rede IPTV
+
+- O player FFmpeg reutiliza o limite de duas reconexões para falhas temporárias em MPEG-TS direto já em reprodução sem duração conhecida.
+- A abertura e a leitura de streams informam erros de rede sem exibir a URL. Recusas de acesso e falhas de certificado não solicitam reinício automático da sessão.
+
 ## V0.3.89 Alpha — Endereços IPTV sem extensão
 
 - O player FFmpeg reconhece format ou output com hls, m3u8, ts ou mpegts em caminhos sem extensão, live.php e stream.php. Canais numéricos em /live/ sem indicação de formato seguem para MPEG-TS.

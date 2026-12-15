@@ -1,9 +1,12 @@
 #pragma once
+#ifndef CLOUD360_READER_HOST_TEST
 #include "XsdkPad.h"
+#include "xsdk/xam.h"
+#endif
 #include "MpegPlayback.h"
 #include "StoreHostPolicy.h"
 #include "Modules/IPTV/SourcePolicy.h"
-#include "xsdk/xam.h"
+
 #include <curl/curl.h>
 #include <chrono>
 #include <algorithm>
@@ -11,7 +14,38 @@
 #include <cstdio>
 #include <vector>
 namespace XsdkMpeg {
+#ifdef CLOUD360_READER_HOST_TEST
+inline bool RemoteCancelled(){return false;}
+#else
 inline bool RemoteCancelled(){INPUT_STATE input{};return InfinityPad::ReadPlayback(&input)==ERROR_SUCCESS&&(input.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK));}
+#endif
+// Keep only static messages. Never include an address, token or server response.
+struct TransferIssue {
+    const char* message=nullptr;
+    bool temporary=false;
+    void Set(const char* text,bool retry=false){message=text;temporary=retry;}
+    void Response(long status,CURLcode code){
+        if(code==CURLE_ABORTED_BY_CALLBACK)Set("Reproducao cancelada.");
+        else if(status==401)Set("HTTP 401: confira o acesso da conta IPTV.");
+        else if(status==403)Set("HTTP 403: acesso recusado pelo provedor IPTV.");
+        else if(status==404)Set("HTTP 404: recurso IPTV nao encontrado.");
+        else if(status==429)Set("HTTP 429: limite de acessos. Aguarde antes de tentar.");
+        else if(status>=300&&status<400)Set("Redirecionamento HTTP recusado. Use a URL final.");
+        else if(status==408||status==500||status==502||status==503||status==504)
+            Set("Servidor IPTV temporariamente indisponivel.",true);
+        else if(status>=400)Set("Solicitacao HTTP recusada pelo servidor.");
+        else if(code==CURLE_OPERATION_TIMEDOUT)Set("Tempo limite de rede IPTV.",true);
+        else if(code==CURLE_PEER_FAILED_VERIFICATION)Set("Certificado HTTPS recusado; confira data/hora e CA.");
+        else if(code==CURLE_SSL_CONNECT_ERROR)Set("Falha no handshake TLS; confira servidor e relogio.");
+        else if(code==CURLE_SSL_CACERT_BADFILE)Set("CA cacert.pem ausente ou invalida.");
+        else if(code==CURLE_COULDNT_RESOLVE_HOST)Set("Falha DNS do servidor IPTV.",true);
+        else if(code==CURLE_COULDNT_CONNECT)Set("Falha de conexao ao servidor IPTV.",true);
+        else Set("Falha de transporte IPTV.",code==CURLE_RECV_ERROR||code==CURLE_PARTIAL_FILE||code==CURLE_GOT_NOTHING);
+    }
+    bool RetryLive(bool played,bool live,bool transport)const{
+        return temporary&&played&&live&&transport;
+    }
+};
 // Cooperative pull reader. The presenter may advance the transfer without waiting for bytes.
 // One 128 KiB bounded buffer per reader; no worker thread or extra segment allocation.
 class RemoteReader:public MediaReader {
@@ -27,12 +61,20 @@ class RemoteReader:public MediaReader {
         }
         int running=0;if(curl_multi_perform(multi_,&running)!=CURLM_OK){failed_=true;error_="Falha de transporte IPTV.";return false;}
         int left=0;while(auto* msg=curl_multi_info_read(multi_,&left)){
-            if(msg->msg==CURLMSG_DONE){ended_=true;failed_=msg->data.result!=CURLE_OK;
-                if(failed_){long status=0;curl_easy_getinfo(easy_,CURLINFO_RESPONSE_CODE,&status);
-                    error_=status==401||status==403?"Servidor recusou autorizacao IPTV.":status==404?"Recurso IPTV nao encontrado.":msg->data.result==CURLE_OPERATION_TIMEDOUT?"Tempo limite de rede IPTV.":msg->data.result==CURLE_PEER_FAILED_VERIFICATION?"Certificado HTTPS recusado; confira data/hora e CA.":msg->data.result==CURLE_SSL_CONNECT_ERROR?"Falha no handshake TLS; confira servidor e relogio.":msg->data.result==CURLE_SSL_CACERT_BADFILE?"CA cacert.pem ausente ou invalida.":msg->data.result==CURLE_COULDNT_RESOLVE_HOST?"Falha DNS do servidor IPTV.":"Falha de transporte IPTV.";}}
+            if(msg->msg==CURLMSG_DONE){
+                ended_=true;
+                long status=0;curl_easy_getinfo(easy_,CURLINFO_RESPONSE_CODE,&status);
+                failed_=msg->data.result!=CURLE_OK||status!=200;
+                if(failed_){
+                    issue_.Response(status,msg->data.result);
+                    error_=issue_.message;
+                }
+            }
         }
         return !failed_;
     }
+    TransferIssue issue_;
+    TransferIssue* report_=nullptr;
     const char* error_="Falha ao iniciar rede IPTV.";
     static size_t Body(char* p,size_t s,size_t n,void* opaque){
         auto& self=*static_cast<RemoteReader*>(opaque);
@@ -45,6 +87,7 @@ class RemoteReader:public MediaReader {
     }
     static int Progress(void*,curl_off_t,curl_off_t,curl_off_t,curl_off_t){return RemoteCancelled()?1:0;}
 public:
+    void ReportTo(TransferIssue& report){report_=&report;}
     const char* Error()const{return error_;}
     size_t Buffered()const{return buffer_.size()-read_;}
     size_t Peak()const{return peak_;}
@@ -89,13 +132,24 @@ public:
         if(!ok)return false;error_="Falha ao registrar transferencia IPTV.";added_=curl_multi_add_handle(multi_,easy_)==CURLM_OK;return added_;
     }
     int Read(unsigned char* data,unsigned cap) override{
+        const int count=Pull(data,cap);
+        // Report only consumed reads, never speculative prefetch failures.
+        if(report_){
+            if(count>=0)*report_=TransferIssue{};
+            else if(issue_.message)*report_=issue_;
+            else report_->Set(error_);
+        }
+        return count;
+    }
+private:
+    int Pull(unsigned char* data,unsigned cap){
         if(!data||!cap||!added_)return -1;
         const auto start=std::chrono::steady_clock::now();
         while(read_==buffer_.size()&&!ended_&&!failed_){
             if(RemoteCancelled()){error_="Reproducao cancelada.";return -1;}
-            if(std::chrono::steady_clock::now()-start>std::chrono::seconds(15)){error_="Tempo limite de leitura IPTV.";return -1;}
+            if(std::chrono::steady_clock::now()-start>std::chrono::seconds(15)){error_="Tempo limite de leitura IPTV.";issue_.Set(error_,true);failed_=true;return -1;}
             if(!Advance())return -1;
-            if(read_==buffer_.size()&&!ended_){int activity=0;if(curl_multi_poll(multi_,nullptr,0,50,&activity)!=CURLM_OK)return -1;}
+            if(read_==buffer_.size()&&!ended_){int activity=0;if(curl_multi_poll(multi_,nullptr,0,50,&activity)!=CURLM_OK){error_="Falha ao aguardar rede IPTV.";return -1;}}
         }
         if(RemoteCancelled()||failed_)return -1;
         const size_t n=std::min<size_t>(cap,buffer_.size()-read_);

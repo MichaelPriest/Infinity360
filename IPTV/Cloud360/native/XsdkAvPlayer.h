@@ -96,12 +96,19 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
     if(remoteSource&&!Enabled(root))return "Habilite enable-iptv-playback.txt.";
     if(remoteSource&&!loading(0,"Abrindo fonte e verificando acesso"))return loadingError();
 #ifdef INFINITY_AV_NETWORK
+    XsdkMpeg::TransferIssue network;
     XsdkMpeg::RemoteReader remote;
+    remote.ReportTo(network);
     XsdkMpeg::RangeReader ranged;
-    std::string hlsError;unsigned userHlsCap=CloudHls::DefaultBitrate;
+    std::string lastRequest;unsigned userHlsCap=CloudHls::DefaultBitrate;
     CloudHls::VodReader<XsdkMpeg::RemoteReader> hls([&](const std::string& url,bool playlist){
+        // Skip repeated permanent failures while allowing another variant.
+        if(network.message&&!network.temporary&&lastRequest==url)return std::unique_ptr<XsdkMpeg::RemoteReader>{};
+        lastRequest=url;
+        network=XsdkMpeg::TransferIssue{};
         auto r=std::make_unique<XsdkMpeg::RemoteReader>();
-        if(!r->Open(url,root,!playlist,playlist,!playlist&&CloudHls::Extension(url,".mp4"),!playlist&&CloudHls::Extension(url,".m4s"))){hlsError=r->Error();return std::unique_ptr<XsdkMpeg::RemoteReader>{};}
+        if(!r->Open(url,root,!playlist,playlist,!playlist&&CloudHls::Extension(url,".mp4"),!playlist&&CloudHls::Extension(url,".m4s"))){network.Set(r->Error());return std::unique_ptr<XsdkMpeg::RemoteReader>{};}
+        r->ReportTo(network);
         return r;
     },[](unsigned ms){
         if(curl_global_init(CURL_GLOBAL_DEFAULT)!=CURLE_OK)return false;
@@ -126,7 +133,7 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
             hls.EnableBufferedSegments(true);
             hls.EnablePrefetch([](XsdkMpeg::RemoteReader& r){return r.Prefetch();});
             if(!manualCap)hls.EnableStartupAdaptation([](){return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());});
-            if(!hls.Start(path,cap,true))return hlsError.empty()?"Playlist HLS recusada ou indisponivel.":hlsError;
+            if(!hls.Start(path,cap,true))return network.message?network.message:"Playlist HLS recusada ou indisponivel.";
             selectedBitrate=hls.SelectedBitrate();
             if(!loading(1,"Identificando codecs e abrindo decoder"))return loadingError();
             auto readHls=[](void* u,uint8_t* b,unsigned n){return static_cast<CloudHls::VodReader<XsdkMpeg::RemoteReader>*>(u)->Read(b,n);};
@@ -155,6 +162,7 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
     }
     if(!session){
 #ifdef INFINITY_AV_NETWORK
+        if(network.message)return network.message;
         if(hls.LastFailure()!=CloudHls::Failure::None)return CloudHls::FailureLabel(hls.LastFailure());
 #endif
         return Cancelled()?"Reproducao cancelada.":"Fonte FFmpeg indisponivel ou incompativel.";
@@ -162,7 +170,12 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
     if(remoteSource&&!loading(2,"Preparando fila inicial de audio e video")){cloud_container_close(session);return loadingError();}
     int rc=1;
     auto prepare=[&](){unsigned prefill=0;while(rc>0&&timeline.WantsInput(0)&&prefill++<4096&&!Cancelled())rc=cloud_container_step(session,1);if(rc==0)timeline.EndInput();return !Cancelled()&&rc>=0&&timeline.Prepare();};
-    if(!prepare()){cloud_container_close(session);return Cancelled()?"Reproducao cancelada.":"Falha ao preparar audio e video FFmpeg.";}
+    if(!prepare()){
+        cloud_container_close(session);
+#ifdef INFINITY_AV_NETWORK
+        if(network.message&&!Cancelled())return network.message;
+#endif
+        return Cancelled()?"Reproducao cancelada.":"Falha ao preparar audio e video FFmpeg.";}
     if(remoteSource&&!loading(3,"Inicializando saida de audio")){cloud_container_close(session);return loadingError();}
     const int64_t duration=cloud_container_duration(session),mediaStart=cloud_container_start(session);
     bool audioOpen=NT_SUCCESS(xsdk_audio_open(16)),ok=audioOpen,cancelled=false;
@@ -386,6 +399,15 @@ inline std::string PlayAttempt(const std::string& path,const std::string& root,H
     if(manualChange)return manualCap?("Qualidade manual ate "+std::to_string(manualCap/1000)+" kbps"):"Qualidade automatica";
 #ifdef INFINITY_AV_NETWORK
     xsdk_log_write("Cloud360 prefetched HLS segments=%u remote_peak=%u",hls.PrefetchedSegments(),static_cast<unsigned>(remote.Peak()));
+    if(network.message&&hls.LastFailure()==CloudHls::Failure::Transport){
+        retryLive=network.RetryLive(played,hls.Live(),true);
+        return network.message;
+    }
+    if(network.message&&remoteSource&&!CloudHls::PlaylistUrl(path)){
+        const bool ts=CloudHls::Extension(path,".ts")||CloudHls::Hint(path)==CloudHls::StreamHint::Transport;
+        retryLive=network.RetryLive(played,liveMetadata,ts);
+        return network.message;
+    }
     if(hls.LastFailure()!=CloudHls::Failure::None){
         // Restart only a previously playing live HLS stream after transport/window failure.
         // All decoder/reader/audio objects are destroyed before restarting; never concatenate streams.
