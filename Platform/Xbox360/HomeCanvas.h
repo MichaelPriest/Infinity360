@@ -56,6 +56,7 @@ public:
     bool ProfilePicture(const std::vector<unsigned char>& rgba,int x,int y,int size);
     bool AvatarFrame(const std::vector<unsigned char>& rgba,unsigned sw,unsigned sh,int x,int y,int w,int h);
     void BrandLogo(int x,int y);
+    void PadShell();
     void ControllerButton(int kind,int x,int y,int height);
     void RasterIcon(int kind,int x,int y,int size,unsigned tint);
     bool Logo(const std::string& file, int x, int y, int w, int h);

@@ -197,6 +197,8 @@ static int captureScreens(const char* atlas,const char* destination) {
         ui.Press(ConsoleHome::Accept);assert(ui.TestingPad());
         ui.ObservePad({0,0x1100,8,24200,8300,-12800,-9600,153,229});
         ok=save("124-teste-controle",ui)&&ok;
+        ui.ObservePad({0,0x4081,1,-32768,0,32767,-32768,255,0});
+        ok=save("125-teste-direcional",ui)&&ok;
         ui.Press(ConsoleHome::Context);
         ui.Press(ConsoleHome::PageDown);
         ui.Press(ConsoleHome::Up);
@@ -1855,6 +1857,14 @@ int main(int argc,char** argv) {
     // Each palette preserves opaque alpha, warnings and media pixels.
     {
         assert(HomeCanvas::TextWidth("Guia",18)==HomeCanvas::TextWidth("Gu",18)+HomeCanvas::TextWidth("ia",18));
+        HomeCanvas shell;
+        shell.Box(0,0,1280,720,0xff010203u);
+        shell.PadShell();
+        for(int y=240;y<490;++y){
+            const auto* line=shell.Pixels()+y*HomeCanvas::Width;
+            assert(line[640]!=0xff010203u&&line[640]!=0xff101317u);
+            assert(line[400]==line[880]);
+        }
         HomeCanvas palette;
         palette.Landscape(10,10,100,90,"Teste");
         std::vector<unsigned> sample(palette.Pixels(),palette.Pixels()+1280*110);

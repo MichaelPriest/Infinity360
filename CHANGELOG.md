@@ -1,5 +1,10 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.95 Alpha — Controle interativo
+
+- O diagnóstico mostra o controle do Xbox 360 de frente, com botões nas posições físicas, movimento dos dois analógicos, pressão dos gatilhos e identificação do jogador.
+- Os valores dos eixos e a direção reconhecida pelo menu continuam visíveis. BACK encerra o teste.
+
 ## V0.3.94 Alpha — Teste de controle
 
 - Configurações > Controles > Testar controle mostra botões, gatilhos, eixos e direção usada pelo menu. BACK encerra o teste.

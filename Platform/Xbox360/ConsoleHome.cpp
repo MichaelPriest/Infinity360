@@ -6084,41 +6084,89 @@ bool ConsoleHome::ObservePad(const PadSample& input){
 }
 void ConsoleHome::DrawPadTest(HomeCanvas& c)const{
     const auto& p=padSample_;
-    c.TextFit(48,38,"Teste do controle",36,White,820);
-    c.TextFit(927,47,p.slot<0?"Sem controle":"Controle "+number(p.slot+1),24,Lime,290);
-    c.TextFit(50,94,"Verde indica o botão pressionado. Um ponto marca os botões já testados.",19,Muted,1170);
-    const char* names[]={"Cima","Baixo","Esquerda","Direita","A","B","X","Y","LB","RB","L3","R3","START"};
-    const unsigned bits[]={1,2,4,8,0x1000,0x2000,0x4000,0x8000,256,512,64,128,16};
-    for(int i=0;i<13;++i){
-        const int x=48+(i%7)*171,y=148+(i/7)*69;
-        const bool active=(p.buttons&bits[i])!=0;
-        c.SeriesTile(x,y,157,57,active);
-        c.CenterText(x,y+15,157,names[i],20,active?Lime:White);
-        if(padSeen_&bits[i])c.Box(x+72,y+45,13,4,Lime,2);
-    }
-    auto axis=[&](int x,const char* name,int dx,int dy,int trigger,const char* label){
-        c.SeriesTile(x,302,578,308,false);
-        c.TextFit(x+24,322,name,24,White,500);
-        const int cx=x+124,cy=472;
-        c.Box(cx-94,cy-94,188,188,0xff071412u,94);
-        c.Translucent(cx-90,cy,180,1,White,94);
-        c.Translucent(cx,cy-90,1,180,White,94);
-        if(x==48&&!Navigation().DigitalOnly()){
-            const int r=Navigation().Threshold()*88/32768;
-            c.GlassOutline(cx-r,cy-r,r*2,r*2,Lime,110,5);
-        }
-        c.Box(cx+dx*86/32768-8,cy-dy*86/32768-8,16,16,Lime,8);
-        const int left=x+250;
-        c.TextFit(left,396,"X  "+std::to_string(dx)+"     Y  "+std::to_string(dy),20,White,309);
-        c.TextFit(left,456,std::string(label)+"    "+number(trigger*100/255)+"%",20,Muted,290);
-        c.Box(left,491,286,13,0xff31473eu,6);
-        if(trigger)c.Box(left,491,trigger*286/255,13,Lime,6);
-        const char* direction=p.direction==1?"Cima":p.direction==2?"Baixo":p.direction==4?"Esquerda":p.direction==8?"Direita":"Neutro";
-        if(x==48)c.TextFit(left,542,std::string("Menu   /   ")+direction,19,Lime,302);
-        else c.TextFit(left,542,Navigation().DigitalOnly()?"Só D-pad":"D-pad e analógico",19,Muted,302);
+    using namespace InfinityButtons;
+    c.TextFit(48,37,"Teste do controle",36,White,820);
+    c.TextFit(966,47,p.slot<0?"Sem controle":"Controle "+number(p.slot+1),24,Lime,265);
+    c.TextFit(50,93,"O destaque indica o botão pressionado. O ponto marca os botões já testados.",19,Muted,1170);
+    const unsigned black=0xff0a0c10u,rim=0xff5b6269u;
+    auto disc=[&](int x,int y,int r,unsigned color){c.Stroke(x,y,x,y,color,2*r);};
+    auto light=[&](int x,int y,int r,unsigned mask){
+        if(p.buttons&mask){c.Translucent(x-r-9,y-r-9,2*r+18,2*r+18,Lime,67,r+9);disc(x,y,r+4,Lime);}
+        else if(padSeen_&mask)disc(x,y+r+6,4,Lime);
     };
-    axis(48,"Analógico esquerdo",p.lx,p.ly,p.lt,"LT");
-    axis(650,"Analógico direito",p.rx,p.ry,p.rt,"RT");
+    // Shoulders sit behind the front shell, with trigger travel above them.
+    for(int side=0;side<2;++side){
+        const int x=side?852:428,t=side?p.rt:p.lt;
+        const unsigned mask=side?512:256;
+        c.Box(x-62,137,124,62,black,17);
+        c.Box(x-57,142,114,47,0xff363d42u,13);
+        c.CenterText(x-55,145,110,std::string(side?"RT   ":"LT   ")+number(t*100/255)+"%",16,White);
+        c.Box(x-48,169,96,5,black,2);
+        if(t)c.Box(x-48,169,(96*t+254)/255,5,Lime,2);
+        c.Box(x-84,182,168,70,black,25);
+        c.Box(x-80,186,160,62,p.buttons&mask?Lime:rim,22);
+        c.CenterText(x-67,189,134,side?"RB":"LB",18,p.buttons&mask?black:White);
+        if(padSeen_&mask)disc(x+37,201,4,p.buttons&mask?black:Lime);
+    }
+    c.PadShell();
+    // Physical thumb travel is independent of menu sensitivity and D-pad mode.
+    auto stick=[&](int x,int y,int dx,int dy,unsigned mask,const char* label){
+        light(x,y,62,mask);
+        disc(x,y,62,rim);disc(x,y,60,black);disc(x,y,54,0xff1c2024u);
+        c.Stroke(x-51,y,x+51,y,0xff545b61u,1);c.Stroke(x,y-51,x,y+51,0xff545b61u,1);
+        const int u=x+dx*17/32768,v=y-dy*17/32768;
+        disc(u,v+3,38,black);disc(u,v,37,0xff777e83u);disc(u,v+1,36,0xff383d42u);
+        disc(u,v,29,0xff171b20u);disc(u,v+2,27,0xff282e34u);
+        for(int sign:{-1,1}){disc(u+sign*31,v,2,Muted);disc(u,v+sign*31,2,Muted);}
+        c.CenterText(u-25,v-11,50,label,17,p.buttons&mask?Lime:White);
+    };
+    stick(426,319,p.lx,p.ly,64,"L3");
+    stick(736,421,p.rx,p.ry,128,"R3");
+    disc(546,421,63,rim);disc(546,421,61,black);disc(546,421,55,0xff42494fu);
+    c.Stroke(506,421,586,421,black,37);c.Stroke(546,381,546,461,black,37);
+    c.Box(492,406,108,30,0xff83898fu,5);c.Box(531,367,30,108,0xff83898fu,5);
+    for(int i=0;i<4;++i){
+        const int dx=i==2?-1:i==3?1:0,dy=i==0?-1:i==1?1:0;
+        const int x=546+dx*36,y=421+dy*36;
+        const unsigned mask=1u<<i;
+        if(p.buttons&mask)c.Box(x-14,y-14,28,28,Lime,5);
+        for(int sign:{-1,1})c.Stroke(x+dx*6,y+dy*6,x-dx*3+sign*dy*6,y-dy*3+sign*dx*6,black,3);
+        if(padSeen_&mask)disc(546+dx*21,421+dy*21,3,Lime);
+    }
+    disc(546,421,14,0xff565e65u);
+    for(int i=0;i<4;++i){
+        const int x=854+(i==1?52:i==2?-52:0),y=319+(i==0?52:i==3?-52:0);
+        light(x,y,29,0x1000u<<i);disc(x,y,29,black);
+        c.ControllerButton(i,x-27,y-27,54);
+    }
+    // Back, Guide and Start.
+    for(int i=0;i<2;++i){
+        const int x=i?731:549;
+        c.Box(x-33,275,66,29,black,14);
+        c.Box(x-30,277,60,24,p.buttons&(i?16:32)?Lime:0xff555d63u,12);
+        c.CenterText(x-32,279,64,i?"START":"BACK",13,p.buttons&(i?16:32)?black:White);
+        if(i&&(padSeen_&16))disc(x,313,4,Lime);
+    }
+    disc(640,290,46,black);disc(640,290,42,rim);
+    if(p.slot>=0&&p.slot<4){
+        const int sx=p.slot%2?1:-1,sy=p.slot<2?-1:1;
+        for(int a=4;a<37;++a){
+            int b=1;while((b+1)*(b+1)+a*a<=39*39)++b;
+            disc(640+sx*a,290+sy*b,3,Lime);
+        }
+    }
+    disc(640,290,34,0xffaaaeb1u);disc(640,287,30,0xffdce1e2u);
+    c.ControllerButton(InfinityButtons::Guide,611,261,58);
+    for(int i=0;i<2;++i){
+        const int x=i?1012:44;
+        c.SeriesTile(x,283,224,178,false);
+        c.TextFit(x+18,302,i?"Direito":"Esquerdo",22,White,185);
+        c.TextFit(x+18,350,"X    "+std::to_string(i?p.rx:p.lx),21,Muted,184);
+        c.TextFit(x+18,394,"Y    "+std::to_string(i?p.ry:p.ly),21,Muted,184);
+    }
+    const char* direction=p.direction==1?"Cima":p.direction==2?"Baixo":p.direction==4?"Esquerda":p.direction==8?"Direita":"Neutro";
+    c.CenterText(450,539,380,Navigation().DigitalOnly()?"Só D-pad":"D-pad e analógico",18,Muted);
+    c.CenterText(450,573,380,std::string("Menu   /   ")+direction,22,Lime);
     c.Footer();
     InfinityButtons::Strip(c,48,673,"BACK Sair do teste",19,White,1150);
 }

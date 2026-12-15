@@ -566,3 +566,45 @@ void HomeCanvas::TextFit(int x,int y,const std::string& text,int size,unsigned c
     for(size_t i=0;i<text.size();){const int n=advance(nextGlyph(text,i));if(used+n+dots>maxWidth)break;used+=n;end=i;}
     Text(x,y,text.substr(0,end)+"...",size,color,maxWidth);
 }
+
+// Symmetric cubic contours in 1280x720 menu coordinates. Rasterize one
+// horizontal span on each side without a separate texture or framebuffer.
+void HomeCanvas::PadShell(){
+    struct Span {int lo=400,hi=0;};
+    struct Shape {
+        Span rows[405];
+        Shape(){
+            int x=0,y=233;
+            auto curve=[&](int ax,int ay,int bx,int by,int ex,int ey){
+                for(int i=0;i<=512;++i){
+                    const float t=i/512.f,u=1-t;
+                    auto cubic=[&](int a,int b,int c,int d){
+                        return int(u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d+0.5f);
+                    };
+                    const int r=cubic(x,ax,bx,ex),j=cubic(y,ay,by,ey)-210;
+                    if(j>=0&&j<405){rows[j].lo=std::min(rows[j].lo,r);rows[j].hi=std::max(rows[j].hi,r);}
+                }
+                x=ex;y=ey;
+            };
+            curve(112,233,143,211,222,216);
+            curve(309,221,316,288,338,390);
+            curve(356,473,369,600,316,610);
+            curve(266,621,231,543,189,516);
+            curve(151,490,82,506,0,506);
+        }
+    };
+    static const Shape shell;
+    for(int j=0;j<405;++j){
+        auto row=shell.rows[j];if(row.lo>row.hi)continue;
+        if(j>=23&&j<=296)row.lo=0;
+        const unsigned base=blend(0xff555c63u,0xff171a20u,unsigned((404-j)*220/404));
+        for(int r=row.lo;r<=row.hi;++r){
+            const int edge=std::min(row.hi-r,row.lo?r-row.lo:400);
+            unsigned color=edge<3?0xff111519u:edge<6?0xff777f86u:blend(base,0xff0c1015u,std::min(255,edge*6+75));
+            if(j<196&&r>=shell.rows[std::max(0,j-4)].hi&&(j<=26||r>0))color=0xff91989du;
+            if(j>287&&(r<shell.rows[std::min(404,j+9)].lo||r>shell.rows[std::min(404,j+9)].hi))color=0xff101317u;
+            auto* center=frame_.data()+(210+j)*Width+640;
+            center[r]=center[-r]=color;
+        }
+    }
+}
