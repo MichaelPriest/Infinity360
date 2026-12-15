@@ -46,6 +46,15 @@ def main():
     (stage / "sources").mkdir()
     (stage / "licenses").mkdir()
     (stage / "config").mkdir()
+    smb = args.build / "infinity-libsmb2-xsdk-src"
+    combined = (args.build / "CMakeCache.txt").read_text().splitlines().count("INFINITY_EXPERIMENTAL_MENU_SMB:BOOL=ON") > 0
+    shutil.copy2(args.sdk/"imports/imports.txt", stage/"config"/"xsdk-imports.txt")
+    if combined:
+        if (smb/".infinity-prepared").read_text().strip() != "5fdd128012b384ed2a79293611d7f7dbaaa84cc7 xsdk":
+            raise RuntimeError("Unexpected libsmb2 source")
+        for filename in ("COPYING", "LICENCE-LGPL-2.1.txt"):
+            shutil.copy2(smb/filename, stage/"licenses"/("libsmb2-"+filename))
+        shutil.make_archive(str(stage/"sources"/"libsmb2-xsdk"), "gztar", smb.parent, smb.name)
     records = {}
     for name in TARGETS:
         xex = args.build / (name + ".xex")
@@ -62,6 +71,8 @@ def main():
         if len(candidates) != 1:
             raise RuntimeError(f"Expected a single link command for {name}, found {len(candidates)}")
         original = candidates[0]
+        if name == "infinity_menu_preview" and combined and not any(Path(t).name == "libsmb2.a" for t in original):
+            raise RuntimeError("Missing static SMB client in menu link")
         compiler = Path(original[0]).name
         if compiler not in ("powerpc-xsdk-elf-gcc", "powerpc-xsdk-elf-g++"):
             raise RuntimeError("Unexpected compiler")
@@ -181,6 +192,8 @@ def main():
         for path in sorted((stage/"licenses").iterdir()):
             if path.is_file():
                 z.write(path, "Licenses/"+path.name)
+        if combined:
+            z.writestr("VALIDACAO-SDK.txt", "Somente para testes em console fisico. Nao substituir a dash de boot. SMB requer configuracao local. Sensores e energia sao experimentais.\n")
         z.writestr("LEIA-ME.txt", f"INFINITY 360 {version} - FFmpeg integrado\nExtrair em pasta separada e executar default.xex. Nao substituir a dashboard de boot.\nFFmpeg LGPL 2.1 ou posterior. Codigo fonte correspondente, objetos e instrucoes de relink no pacote complementar Infinity360-IPTV-FFmpeg-{version}-candidate.zip da mesma release.\n")
     with zipfile.ZipFile(install) as z:
         assert z.testzip() is None

@@ -347,7 +347,7 @@ private:
     bool telemetryVideo_=false,thermalPage_=false;
     ThermalTelemetry thermal_,headerThermal_;
     uint64_t headerThermalAt_=0;
-    bool headerThermalSampled_=false;
+    bool headerThermalSampled_=false,automaticSensors_=false;
     ThermalHistory thermalHistory_;
     bool coolingPage_=false;
     unsigned thermalLimit_=0;

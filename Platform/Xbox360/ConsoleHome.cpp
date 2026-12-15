@@ -191,6 +191,7 @@ ConsoleHome::ConsoleHome(const std::string& dataDir,const std::vector<std::strin
       contentInfo_(),artDirty_(true),artEditing_(false),artEditRow_(0),trainerConfirm_(false),section_(Library),page_(Home) {initialLayout_=initialLayout<DashboardLayout::Count?initialLayout:DashboardLayout::TopIcons;layout_=layoutDraft_=initialLayout_;}
 
 void ConsoleHome::Load() {
+    automaticSensors_=ThermalTelemetry::Supported()&&TvPreferences::Read(dir_+"enable-auto-sensors.txt")=="ENABLE-AUTO-SENSORS";
     contextOpen_=false;contextActions_.clear();contextRow_=0;
     libraryPathsPage_=false;libraryPicker_=false;libraryRemoveConfirm_=false;libraryRescanNeeded_=false;
     LoadEvents();
@@ -955,7 +956,7 @@ bool ConsoleHome::Tick() {
     }
 #endif
     bool thermalChanged=false;
-    if(ThermalTelemetry::Supported()&&!TransferRunning()){
+    if(automaticSensors_&&!TransferRunning()){
         const auto stamp=TransferRate::Now();
         if(ThermalTelemetry::HeaderDue(headerThermalSampled_,headerThermalAt_,stamp)){
             headerThermalAt_=stamp;headerThermalSampled_=true;
@@ -1497,6 +1498,8 @@ std::vector<ConsoleHome::ContextAction> ConsoleHome::ContextActions()const{
 #if defined(__XSDK__) && defined(INFINITY_EXPERIMENTAL_SMB_MENU)
             add("Sessao SMB",Search);
 #endif
+        }else if(systemTab_==1&&!networkPeer_){
+            add("Compartilhamentos SMB",Guide);add("Alterar pasta FTP",Search);
         }else if(systemTab_==1&&networkPeer_){add("Opcoes do teste UDP",Search);add("Configurar IP do outro console",Guide);}
         else if(systemTab_==3&&storeDownloads_){add("Priorizar download selecionado",Search);add("Atualizar downloads",Refresh);}
         else if(systemTab_==7&&!localMilestones_){add("Atualizacao da dashboard",Search);add("Consultar perfis",Refresh);}
@@ -1746,7 +1749,10 @@ bool ConsoleHome::RemoteAllowed(Key key)const{
     return false;
 }
 std::string ConsoleHome::Press(Key key) {
-    if(key==GlobalGuide||key==Context)resourceConfirm_=false;
+    if(key==GlobalGuide||key==Context){
+        resourceConfirm_=false;
+        if(powerPage_)powerConfirm_.Cancel();
+    }
     if(key==GlobalGuide){contextOpen_=false;contextActions_.clear();ToggleGlobalGuide();return "";}
     if(key==Context){
         if(contextOpen_){contextOpen_=false;contextActions_.clear();return "";}
@@ -2844,6 +2850,7 @@ std::string ConsoleHome::Press(Key key) {
             }
             if(key==Accept){
                 if(TransferRunning()){notice_="Conclua transferencias antes da consulta.";return "";}
+                if(!ThermalTelemetry::Supported()){notice_="Leitura SMC ausente nesta build.";return "";}
                 thermal_=ThermalTelemetry::Read();thermalHistory_.Add(thermal_);
                 notice_=ThermalAdvisory::Evaluate(thermal_,thermalLimit_)==ThermalAdvisory::Reached
                     ?"Atencao: limite de aviso escolhido atingido.":"Consulta termica concluida; confira disponibilidade.";
@@ -4193,7 +4200,11 @@ void ConsoleHome::DrawSmb(HomeCanvas& c)const{
     const auto& result=smbProbe_.Info();
     c.Text(48,480,std::string(std::string(c.Tr("Dialeto: ")))+SmbProbe::Dialect(result.dialect)+(smbProbe_.Status()==SmbProbe::Negotiated?(result.signingRequired?std::string(c.Tr(" | Assinatura exigida")):std::string(c.Tr(" | Assinatura suportada"))):""),21,Muted,1170);
     if(smbProbe_.Status()==SmbProbe::Rejected)c.Text(48,510,"Status NT: "+number(result.status),18,Muted,1170);
-    c.Text(48,550,std::string(c.Tr("Dashboard: somente negociacao; adaptador de sessao em homologacao.")),19,Muted,1170);
+#if defined(__XSDK__) && defined(INFINITY_EXPERIMENTAL_SMB_MENU)
+    c.Text(48,550,"BACK > Sessao SMB para abrir um compartilhamento em modo de leitura.",19,Muted,1170);
+#else
+    c.Text(48,550,"Esta build permite somente testar a negociacao SMB.",19,Muted,1170);
+#endif
     c.Text(48,579,smbProbe_.Status()==SmbProbe::Negotiated?
         std::string(result.preauthSha512?std::string(c.Tr("SHA-512 selecionado | ")):"")+std::string(c.Tr("Token de seguranca: "))+number(result.securityTokenBytes)+std::string(c.Tr(" bytes | Sessao nao autenticada")):
         std::string(c.Tr("SMB 2.0.2 a 3.1.1 | Sem SMB1 ou acesso anonimo.")),17,Muted,1170);
@@ -5724,6 +5735,7 @@ struct Resource {
         if(std::string(key)=="dvd-install")return false;
 #endif
 #if defined(__XSDK__)
+        if(std::string(key)=="auto-sensors")return ThermalTelemetry::Supported();
         if(ordinal){
             HANDLE module=0;void* address=nullptr;
             if(XexGetModuleHandle("xam.xex",&module)!=0||!module||
@@ -5732,7 +5744,7 @@ struct Resource {
         }
         return true;
 #else
-        return !ordinal&&std::string(key).find("native-")!=0;
+        return !ordinal&&std::string(key)!="auto-sensors"&&std::string(key).find("native-")!=0;
 #endif
     }
 };
@@ -5750,8 +5762,8 @@ const ResourceGroup resources[]={
     {"Avatar",{{"Retrato","native-avatar-portrait",0x2f5},{"Corpo inteiro","native-avatar-body",0x2ef},
         {"Atualizar avatar","native-avatar-auto",0x2ef,"native-avatar-body"},{"Manifesto","native-avatar-manifest",0x5de},
         {"Memoria de recursos","native-avatar-assets",0x5e0},{"Editor","native-avatar-editor",0x7db,"native-social-ui"}}},
-    {"Midia e sessao",{{"Reproducao IPTV","iptv-playback"},{"Entrada Full HD","iptv-1080p",0,"iptv-playback"},
-        {"Sessao continua","continuous-session"},{"Party","native-party-ui",0x305,"native-social-ui"},{nullptr,nullptr},{nullptr,nullptr}}}
+    {"Midia e console",{{"Reproducao IPTV","iptv-playback"},{"Entrada Full HD","iptv-1080p",0,"iptv-playback"},
+        {"Sessao continua","continuous-session"},{"Party","native-party-ui",0x305,"native-social-ui"},{"Sensores automaticos","auto-sensors"},{nullptr,nullptr}}}
 };
 constexpr unsigned resourceGroups=sizeof(resources)/sizeof(resources[0]);
 }
@@ -5784,6 +5796,10 @@ void ConsoleHome::PressResources(Key key){
         if(!resourceConfirm_){resourceConfirm_=true;return;}
         const bool ok=TvPreferences::Write(r.File(dir_),enable?r.Token():"DISABLED");
         LoadResources();
+        if(ok&&std::string(r.key)=="auto-sensors"){
+            automaticSensors_=ThermalTelemetry::Supported()&&resourceEnabled_[resourceRow_];
+            headerThermalSampled_=false;headerThermal_=ThermalTelemetry{};
+        }
         notice_=ok&&resourceEnabled_[resourceRow_]==enable?"Salvo. Reinicie a dash para aplicar.":"Falha ao salvar recurso.";
         return;
     }
