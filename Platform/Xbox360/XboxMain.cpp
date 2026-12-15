@@ -309,6 +309,7 @@ int main() {
     int minute=-1;
     DashboardMotion motion;
     for(;;) {
+        navigation.Configure(menu.Navigation());
         const WORD b=buttons();
         WORD edge=navigation.Edges(b,previous,GetTickCount(),false);
         // BACK is the contextual options menu, not an immediate exit.

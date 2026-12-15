@@ -1,5 +1,6 @@
 #pragma once
 #include "GameScanner.h"
+#include "MenuNavigation.h"
 #include "HomeCanvas.h"
 #include "CloudTv.h"
 #include "TvRemoteProtocol.h"
@@ -72,6 +73,7 @@ public:
     unsigned Language()const{return language_;}
     bool AnimationsEnabled()const{return (appearanceEditor_?appearanceDraft_:appearance_).animations!=0;}
     uint64_t VisualScene()const;
+    const NavigationSettings& Navigation()const{return appearanceEditor_?navigationDraft_:navigation_;}
     bool CategoryFocused()const{
         return appearanceEditor_?(resourcesOpen_?resourceRail_:settingsRail_):(GridListing()&&gridFilter_);
     }
@@ -551,6 +553,7 @@ private:
     bool SettingsDirty()const;
     void PressAppearance(Key key);
     bool resourcesOpen_=false,resourceConfirm_=false;
+    NavigationSettings navigation_,navigationDraft_;
     unsigned resourceGroup_=0,resourceRow_=0;
     bool settingsRail_=false,resourceRail_=false;
     bool resourceEnabled_[6]{},resourceAvailable_[6]{};

@@ -8,7 +8,7 @@ class Reader {
     int slot_=-1;
     bool neutral_[4]{};
     bool armed_[4]{};
-    bool waitNeutral_=false;
+    bool waitNeutral_=false,digitalOnly_=false;
     unsigned generation_=0;
     static bool Neutral(const INPUT_GAMEPAD& g){
         return !g.buttons&&g.thumb_lx<11000&&g.thumb_lx> -11000&&
@@ -20,6 +20,7 @@ class Reader {
             g.thumb_ly>16000||g.thumb_ly< -16000);
     }
 public:
+    void DigitalOnly(bool on){digitalOnly_=on;}
     int Slot()const{return slot_;}
     unsigned Generation()const{return generation_;}
     unsigned Read(INPUT_STATE* out){
@@ -30,7 +31,9 @@ public:
             status[i]=XamInputGetState(i,0,&states[i]);
             if(status[i]!=ERROR_SUCCESS){armed_[i]=neutral_[i]=false;continue;}
             if(first<0)first=i;
-            const auto& pad=states[i].gamepad;
+            auto& pad=states[i].gamepad;
+            // Drift must not claim another slot or block the neutral gate.
+            if(digitalOnly_)pad.thumb_lx=pad.thumb_ly=0;
             if(armed_[i]&&Claim(pad)&&claim<0)claim=i;
             neutral_[i]=Neutral(pad);
             if(neutral_[i])armed_[i]=true;

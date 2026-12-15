@@ -284,6 +284,7 @@ int main(){
     for(unsigned frame=0;continuous||frame<3600;++frame){
         if(frame%60==0){const auto value=menu.ClockLabel(std::time(nullptr));if(clock!=value){clock=value;dirty=true;}}
         INPUT_STATE input{};
+        InfinityPad::Shared().DigitalOnly(menu.Navigation().DigitalOnly());
         const unsigned inputResult=InfinityPad::Read(&input);
         if(padGeneration!=InfinityPad::Shared().Generation()){
             padGeneration=InfinityPad::Shared().Generation();
@@ -294,6 +295,7 @@ int main(){
             }
             dirty=true;
         }
+        navigation.Configure(menu.Navigation());
         const uint16_t buttons=navigation.Buttons(input.gamepad.buttons,input.gamepad.thumb_lx,input.gamepad.thumb_ly);
         const unsigned rawEdge=buttons&~previous;
         const bool systemUiOpen=xsdk_system_ui_open()||XamIsUIActive();
@@ -409,7 +411,7 @@ int main(){
                     std::string next;
                     std::function<bool(int)> zap;
                     if(menu.CanZapTv())zap=[&](int direction){next=menu.ZapTv(direction,XsdkAv::Supports);return !next.empty();};
-                    result=XsdkAv::Supports(movie)?XsdkAv::Play(movie,dir,canvas,presentMovie,false,drawGuide,zap,&channelAudio,[&](){menu.RecordTvPlayed();},[&](int64_t now){return menu.PlayingTvInfo(now);},[&](){menu.ToggleTvPlayingFavorite();},[&](){return menu.TvChannelChoices(XsdkAv::Supports);},[&](size_t row){next=menu.ChooseTvChannel(row,XsdkAv::Supports);return !next.empty();},menu.PlayingTvLogo(),[&](bool allowTune){return remoteControl.Poll([](TvRemote::Key key){return XsdkAv::RemoteButtons(key)!=0;},[&](){return menu.RemoteSnapshot(true);},[&](const TvRemote::Request& request){return menu.RemoteCatalog(request);},[&](const TvRemote::Request& request){if(!allowTune)return false;next=menu.ChooseRemoteTvChannel(request.query,[](const std::string& path){return XsdkAv::Supports(path);});return !next.empty();});},remoteControl.Address()):XsdkMpeg::Play(movie,dir,canvas,presentMovie,drawGuide);
+                    result=XsdkAv::Supports(movie)?XsdkAv::Play(movie,dir,canvas,presentMovie,false,drawGuide,zap,&channelAudio,[&](){menu.RecordTvPlayed();},[&](int64_t now){return menu.PlayingTvInfo(now);},[&](){menu.ToggleTvPlayingFavorite();},[&](){return menu.TvChannelChoices(XsdkAv::Supports);},[&](size_t row){next=menu.ChooseTvChannel(row,XsdkAv::Supports);return !next.empty();},menu.PlayingTvLogo(),[&](bool allowTune){return remoteControl.Poll([](TvRemote::Key key){return XsdkAv::RemoteButtons(key)!=0;},[&](){return menu.RemoteSnapshot(true);},[&](const TvRemote::Request& request){return menu.RemoteCatalog(request);},[&](const TvRemote::Request& request){if(!allowTune)return false;next=menu.ChooseRemoteTvChannel(request.query,[](const std::string& path){return XsdkAv::Supports(path);});return !next.empty();});},remoteControl.Address(),menu.Navigation()):XsdkMpeg::Play(movie,dir,canvas,presentMovie,drawGuide);
                     if(result!="Alterando canal."||next.empty()||presentFailed)break;
                     movie=next;
                 }while(!XsdkAv::Cancelled());
@@ -694,7 +696,7 @@ int main(){
 #endif
             ConsoleHome::DownloadView downloadView;
             uint16_t previousDownloadButtons=0;
-            MenuNavigation downloadNav;downloadNav.Suppress();
+            MenuNavigation downloadNav;downloadNav.Configure(menu.Navigation());downloadNav.Suppress();
             while(menu.TakeNativeStoreRequest(pending)){
 #ifdef INFINITY_XSDK_HTTPS
                 menu.StopFtp();

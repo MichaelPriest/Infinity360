@@ -46,6 +46,27 @@ int main(){
         assert(!poll(901,0));
         assert(poll(902,INPUT_GAMEPAD_DPAD_DOWN)==INPUT_GAMEPAD_DPAD_DOWN);
     }
+    {
+        NavigationSettings config;
+        assert(!config.Parse("999")&&!config.Parse("12")&&config.Encode()=="111");
+        MenuNavigation n;uint16_t old=0;
+        assert(config.Parse("020"));n.Configure(config);
+        assert(!n.Buttons(0,18000,0));
+        assert(n.Buttons(0,22000,0)==INPUT_GAMEPAD_DPAD_RIGHT);
+        assert(n.Edges(2,old,0,false)==2&&!n.Edges(2,old,269,false));
+        assert(n.Edges(2,old,270,false)==2&&n.Edges(2,old,1500,false)==2);
+        assert(!n.Edges(2,old,1570,false)&&n.Edges(2,old,1600,false)==2);
+        assert(config.Parse("231"));n.Configure(config);n.Reset();old=0;
+        assert(n.Buttons(0,-12500,0)==4&&n.Edges(4,old,0,false)==4&&!n.Edges(4,old,5000,false));
+        assert(config.Parse("301"));n.Configure(config);
+        assert(!n.Buttons(0,32767,-32768)&&n.Buttons(1,32767,-32768)==1);
+        Reader reader;reader.DigitalOnly(true);INPUT_STATE sample{};
+        connected[0]=true;pads[0].gamepad.thumb_lx=32000;
+        assert(!reader.Read(&sample)&&!MenuButtons(sample));
+        pads[0].gamepad.buttons=INPUT_GAMEPAD_DPAD_DOWN;
+        assert(!reader.Read(&sample)&&MenuButtons(sample)==INPUT_GAMEPAD_DPAD_DOWN);
+        connected[0]=false;pads[0]={};
+    }
     Reader pad;
     INPUT_STATE s{};
     uint16_t previous=0;

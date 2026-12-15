@@ -1,5 +1,11 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.93 Alpha — Configurações do controle
+
+- Configurações > Controles ajusta a sensibilidade do analógico esquerdo, a repetição e a aceleração. Só D-pad ignora o eixo esquerdo inclusive ao escolher o controle ativo no XSDK.
+- Os ajustes podem ser testados no menu. Y salva, X restaura os padrões da categoria e B duas vezes descarta alterações pendentes.
+- O perfil da dash mantém as preferências para menus, consultas durante downloads e listas do player FFmpeg.
+
 ## V0.3.92 Alpha — Direcional e analógico
 
 - O D-pad tem prioridade sobre o analógico esquerdo. A navegação mantém um eixo por vez, com zona morta e repetição após 360 ms, acelerando após 1,4 s.

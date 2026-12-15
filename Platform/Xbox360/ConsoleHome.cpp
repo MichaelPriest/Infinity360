@@ -202,6 +202,7 @@ void ConsoleHome::Load() {
     std::ifstream in(src.c_str());
     history_.clear(); favorites_.clear(); pinned_.clear(); hidden_.clear(); launched_.clear();launchStats_.Clear();
     homeOrder_=DefaultHomeOrder;homeEditing_=false;approvedPage_=approvedHero_=0;approvedHeroAt_=0;approvedReversePath_.clear();approvedGroup_=-1;approvedGroupRow_=0;approvedShortcuts_="012345";approvedDraft_.clear();theme_=0;safeArea_=0;idleMinutes_=0;language_=0;
+    navigation_={};navigationDraft_={};
     appearance_={};appearanceDraft_={};appearanceEditor_=false;wallpaperDirty_=true;layout_=layoutDraft_=initialLayout_;layoutPreview_=false;focus_=0;gridPreference_=gridDraft_=0;gridFilter_=false;
     clockSettings_={};clockDraft_={};weather_={};weatherPending_=false;weatherPanel_=false;lastWeatherAttempt_=0;
     quickGuideOpen_=false;quickGuideEditing_=false;quickGuideRow_=0;socialGuideFocus_=false;socialGuideRow_=0;friendGuideOpen_=false;avatarGuideOpen_=false;avatarBodyPending_=false;communicationGuideOpen_=false;communicationRow_=0;privilegeGuideOpen_=false;privilegePending_=false;privileges_.Clear();avatarPreview_.Clear();avatarRefresh_.Clear();avatarManifest_={};avatarBudget_={};friendRosterPending_=false;friendRoster_.Clear();friendFreshness_.Clear();friendAutoEnabled_=false;avatarExitConfirm_.Cancel();nativeSocialQueue_.Clear();quickGuideOrder_=QuickGuide::Default();quickGuideDraft_.clear();
@@ -221,6 +222,7 @@ void ConsoleHome::Load() {
         if(line[0]=='J')DashboardLayout::Parse(file,layout_);
         if(line[0]=='M'&&file=="1")designSelected=true;
         if(line[0]=='Z')ClockWeather::Settings::Parse(file,clockSettings_);
+        if(line[0]=='N')navigation_.Parse(file);
         if(line[0]=='G')GameGrid::Parse(file,gridPreference_);
         if(line[0]=='V')DisplaySafeArea::Parse(file,safeArea_);
         if(line[0]=='I')IdleScreen::Parse(file,idleMinutes_);
@@ -297,6 +299,7 @@ bool ConsoleHome::SaveProfile() const {
     out<<"J\t"<<layout_<<"\n";
     out<<"M\t1\n";
     out<<"Z\t"<<clockSettings_.Encode()<<"\n";
+    out<<"N\t"<<navigation_.Encode()<<"\n";
     out<<"G\t"<<gridPreference_<<"\n";
     out<<"V\t"<<safeArea_<<"\n";
     out<<"I\t"<<idleMinutes_<<"\n";
@@ -5910,7 +5913,7 @@ void ConsoleHome::DrawResources(HomeCanvas& c)const{
 
 namespace {
 enum SettingOption { StTheme, StBackground, StDim, StLayout, StArtwork, StGrid, StPaths,
-    StLanguage, StUtc, StCity, StMargin, StIdle, StGlass, StAnimation, StStorage, StNetwork, StPlugins, StPower, StResources };
+    StLanguage, StUtc, StCity, StMargin, StIdle, StGlass, StAnimation, StStorage, StNetwork, StPlugins, StPower, StResources, StSensitivity, StSpeed, StAcceleration };
 struct SettingRow { SettingOption id; const char* name; const char* help; };
 const SettingRow SettingsRows[]={
     {StTheme,"Tema e paleta","Escolha a identidade visual da dashboard."},
@@ -5931,7 +5934,10 @@ const SettingRow SettingsRows[]={
     {StNetwork,"Rede e FTP","Abra os ajustes e diagnosticos de rede existentes."},
     {StPlugins,"Plugins e scripts Lua","Abra a central de extensoes; BACK > Scripts Lua."},
     {StPower,"Energia do console","Abra o painel de energia; nenhuma acao automatica."},
-    {StResources,"Recursos","Configure biblioteca, rede, IPTV, perfil e servicos do Xbox."}
+    {StResources,"Recursos","Configure biblioteca, rede, IPTV, perfil e servicos do Xbox."},
+    {StSensitivity,"Analógico esquerdo","Use Baixa para reduzir desvios ou Só D-pad para ignorar o analógico."},
+    {StSpeed,"Repetição","Escolha a velocidade ao segurar uma direção no D-pad ou analógico."},
+    {StAcceleration,"Aceleração","Aumenta a velocidade após 1,4 s. Requer repetição ativa."}
 };
 struct SettingGroup { const char* name; unsigned count; int icon; SettingOption rows[6]; };
 const SettingGroup SettingsGroups[]={
@@ -5942,7 +5948,8 @@ const SettingGroup SettingsGroups[]={
     {"Sistema",2,14,{StStorage,StResources}},
     {"Rede",1,7,{StNetwork}},
     {"Plugins e scripts",1,42,{StPlugins}},
-    {"Energia",1,11,{StPower}}
+    {"Energia",1,11,{StPower}},
+    {"Controles",3,1,{StSensitivity,StSpeed,StAcceleration}}
 };
 constexpr unsigned SettingsGroupCount=sizeof(SettingsGroups)/sizeof(SettingsGroups[0]);
 }
@@ -5950,6 +5957,7 @@ void ConsoleHome::OpenSettings(bool returnHome){
     resourcesOpen_=false;
     section_=System;systemTab_=7;page_=Details;
     saveCenter_=false;achievementsPage_=false;powerPage_=false;powerConfirm_.Cancel();
+    navigationDraft_=navigation_;
     appearanceDraft_=appearance_;clockDraft_=clockSettings_;themeDraft_=theme_;
     layoutDraft_=layout_;gridDraft_=gridPreference_;languageDraft_=language_;
     idleDraft_=idleMinutes_;safeAreaDraft_=safeArea_;
@@ -5962,7 +5970,7 @@ void ConsoleHome::ReturnToSettings(){
     OpenSettings(home);settingsReturnSystem_=system;settingsCategory_=category;appearanceRow_=row;
 }
 bool ConsoleHome::SettingsDirty()const{
-    return appearanceDraft_.Encode()!=appearance_.Encode()||clockDraft_.Encode()!=clockSettings_.Encode()||
+    return navigationDraft_.Encode()!=navigation_.Encode()||appearanceDraft_.Encode()!=appearance_.Encode()||clockDraft_.Encode()!=clockSettings_.Encode()||
         themeDraft_!=theme_||layoutDraft_!=layout_||gridDraft_!=gridPreference_||
         languageDraft_!=language_||idleDraft_!=idleMinutes_||safeAreaDraft_!=safeArea_;
 }
@@ -6000,6 +6008,9 @@ void ConsoleHome::PressAppearance(Key key){
             case StDim:cycle(appearanceDraft_.dim,AppearanceSettings::DimCount);break;
             case StLayout:cycle(layoutDraft_,DashboardLayout::Count);break;
             case StArtwork:cycle(appearanceDraft_.artwork,AppearanceSettings::ArtworkCount);break;
+            case StSensitivity:cycle(navigationDraft_.sensitivity,4);break;
+            case StSpeed:cycle(navigationDraft_.speed,4);break;
+            case StAcceleration:if(navigationDraft_.speed!=3)cycle(navigationDraft_.accelerate,2);break;
             case StGrid:cycle(gridDraft_,GameGrid::Count);break;
             case StLanguage:cycle(languageDraft_,UiLanguage::Count);break;
             case StUtc:clockDraft_.offset=ClockWeather::NextOffset(clockDraft_.offset,key==Left?-1:1);break;
@@ -6026,12 +6037,14 @@ void ConsoleHome::PressAppearance(Key key){
         if(settingsCategory_==0){themeDraft_=0;appearanceDraft_.background=AppearanceSettings::Gradient;appearanceDraft_.dim=1;layoutDraft_=initialLayout_;appearanceDraft_.glass=AppearanceSettings::BalancedGlass;appearanceDraft_.animations=1;}
         if(settingsCategory_==1){appearanceDraft_.artwork=AppearanceSettings::Both;gridDraft_=0;}
         if(settingsCategory_==2){languageDraft_=0;clockDraft_={};}
+        if(group.rows[0]==StSensitivity)navigationDraft_={};
         if(settingsCategory_==3){safeAreaDraft_=idleDraft_=0;}
         notice_.clear();return;
     }
     if(key==Guide&&settingsCategory_==0){wallpaperDirty_=true;notice_="Papel de parede recarregado na proxima renderizacao.";return;}
     if(key==Refresh){
         const auto previous=appearance_;const auto previousClock=clockSettings_;
+        const auto previousNavigation=navigation_;navigation_=navigationDraft_;
         const auto previousTheme=theme_,previousLayout=layout_,previousGrid=gridPreference_;
         const auto previousLanguage=language_,previousIdle=idleMinutes_,previousMargin=safeArea_;
         const bool previousGridFilter=gridFilter_;
@@ -6043,7 +6056,7 @@ void ConsoleHome::PressAppearance(Key key){
             weatherPending_=clockSettings_.city!=0;notice_="Configuracoes salvas.";
         }else{
             appearance_=previous;clockSettings_=previousClock;theme_=previousTheme;layout_=previousLayout;
-            gridPreference_=previousGrid;language_=previousLanguage;idleMinutes_=previousIdle;safeArea_=previousMargin;
+            navigation_=previousNavigation;gridPreference_=previousGrid;language_=previousLanguage;idleMinutes_=previousIdle;safeArea_=previousMargin;
             gridFilter_=previousGridFilter;notice_="Falha ao salvar configuracoes.";
         }
     }
@@ -6059,10 +6072,10 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
         c.TextFit(x+12,91,c.Tr(headings[i]),15,Muted,183);c.TextFit(x+12,115,c.Tr(badges[i]),19,White,183);}
     c.GroupGlass(44,164,278,450);
     for(unsigned i=0;i<SettingsGroupCount;++i){
-        const int y=174+int(i)*54;const bool selected=i==settingsCategory_;
+        const int y=171+int(i)*48;const bool selected=i==settingsCategory_;
         if(selected){
-            if(settingsRail_)c.SeriesFocus(52,y,262,48);
-            c.Translucent(52,y,262,48,Lime,27,9);
+            if(settingsRail_)c.SeriesFocus(52,y,262,44);
+            c.Translucent(52,y,262,44,Lime,27,9);
             c.Box(52,y+9,4,30,Lime,2);
         }
         InfinityIcons::Draw(c,SettingsGroups[i].icon,64,y+11,25,selected?Lime:White);
@@ -6071,16 +6084,22 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
     const auto& group=SettingsGroups[settingsCategory_];
     c.GroupGlass(335,164,557,450);
     c.TextFit(351,174,c.Tr(group.name),27,White,520);
+    const char* sensitivities[]={"Baixa","Normal","Alta","Só D-pad"};
+    const char* speeds[]={"Lenta","Normal","Rápida","Desligada"};
     const std::string values[]={c.Tr(HomeCanvas::ThemeName(themeDraft_)),
         c.Tr(AppearanceSettings::BackgroundName(appearanceDraft_.background)),
         number(AppearanceSettings::Darkness(appearanceDraft_.dim))+"%",DashboardLayout::Name(layoutDraft_),
         c.Tr(AppearanceSettings::ArtworkName(appearanceDraft_.artwork)),c.Tr(GameGrid::Name(gridDraft_)),"",
         UiLanguage::Name(languageDraft_),ClockWeather::Zone(clockDraft_.offset),ClockWeather::Cities[clockDraft_.city].name,
-        number(safeAreaDraft_)+"%",idleDraft_?number(idleDraft_)+" min":c.Tr("Desativado"),c.Tr(AppearanceSettings::GlassName(appearanceDraft_.glass)),c.Tr(appearanceDraft_.animations?"Ativadas":"Desativadas"),"","","",""};
-    const int rowIcons[]={10,25,46,23,1,23,32,20,20,25,46,11,10,42,14,7,42,11,14};
+        number(safeAreaDraft_)+"%",idleDraft_?number(idleDraft_)+" min":c.Tr("Desativado"),c.Tr(AppearanceSettings::GlassName(appearanceDraft_.glass)),c.Tr(appearanceDraft_.animations?"Ativadas":"Desativadas"), "","","","","",
+        sensitivities[navigationDraft_.sensitivity],speeds[navigationDraft_.speed],
+        navigationDraft_.speed==3?"Inativa":navigationDraft_.accelerate?"Ligada":"Desligada"};
+    const int rowIcons[]={10,25,46,23,1,23,32,20,20,25,46,11,10,42,14,7,42,11,14,1,1,1};
+    static_assert(sizeof(values)/sizeof(values[0])==sizeof(SettingsRows)/sizeof(SettingsRows[0]),"Every setting needs a value slot");
+    static_assert(sizeof(rowIcons)/sizeof(rowIcons[0])==sizeof(SettingsRows)/sizeof(SettingsRows[0]),"Every setting needs an icon");
     for(unsigned i=0;i<group.count;++i){
         const auto& row=SettingsRows[group.rows[i]];const int y=218+int(i)*62;
-        const bool selected=i==appearanceRow_&&!settingsRail_,link=row.id==StPaths||row.id>=StStorage;
+        const bool selected=i==appearanceRow_&&!settingsRail_,link=row.id==StPaths||(row.id>=StStorage&&row.id<=StResources);
         if(selected)c.SeriesTile(346,y,535,55,true,215);
         else if(i)c.Translucent(359,y-3,508,1,Muted,34);
         InfinityIcons::Draw(c,rowIcons[row.id],358,y+14,26,selected?Lime:White);
@@ -6104,9 +6123,18 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
     // Word wrap without allocating a second framebuffer; max three help lines.
     const std::string help=c.Tr(selected.help);std::string line;unsigned y=279;
     std::istringstream words(help);std::string word;
-    while(words>>word){if(!line.empty()&&line.size()+word.size()>32){c.TextFit(921,y,line,18,Muted,298);y+=28;line.clear();}if(!line.empty())line+=" ";line+=word;}
+    while(words>>word){if(!line.empty()&&HomeCanvas::TextWidth(line+" "+word,18)>298){c.TextFit(921,y,line,18,Muted,298);y+=28;line.clear();}if(!line.empty())line+=" ";line+=word;}
     if(!line.empty())c.TextFit(921,y,line,18,Muted,298);
-    if(settingsCategory_==0){
+    if(group.rows[0]==StSensitivity){
+        c.TextFit(365,458,"Teste com o direcional ou analógico",22,Lime,505);
+        c.TextFit(366,501,"Y salva as mudanças. X restaura o padrão.",18,Muted,492);
+        c.TextFit(921,385,navigationDraft_.DigitalOnly()?"Analógico desativado":"Movimento mínimo   "+number(navigationDraft_.Threshold()*100/32767)+"%",18,White,298);
+        if(navigationDraft_.speed!=3){
+            c.TextFit(921,423,"Espera   "+number(navigationDraft_.Delay())+" ms",18,White,298);
+            c.TextFit(921,461,"Intervalo   "+number(navigationDraft_.Interval(false))+" ms",18,White,298);
+            if(navigationDraft_.accelerate)c.TextFit(921,499,"Acelerado   "+number(navigationDraft_.Interval(true))+" ms",18,Lime,298);
+        }else c.TextFit(921,423,"Um passo por toque",18,Lime,298);
+    }else if(settingsCategory_==0){
         // The same theme swatches and landscape renderer as the full Home.
         c.Translucent(921,357,296,143,0xff050e10u,220,9);
         c.Box(931,368,61,10,Lime,4);

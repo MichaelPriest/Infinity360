@@ -191,6 +191,9 @@ static int captureScreens(const char* atlas,const char* destination) {
         for(int i=0;i<6;++i)ui.Press(ConsoleHome::Down);
         ui.Press(ConsoleHome::Accept);
         ok=save("111-aparencia",ui)&&ok;
+        ui.Press(ConsoleHome::PageUp);
+        ok=save("123-controles",ui)&&ok;
+        ui.Press(ConsoleHome::PageDown);
         ui.Press(ConsoleHome::Up);
         ok=save("121-categorias-config",ui)&&ok;
         ui.Press(ConsoleHome::Right);
@@ -488,6 +491,25 @@ int main(int argc,char** argv) {
     assert(argc==2);
     namespace fs=std::filesystem;
     const auto root=fs::temp_directory_path()/("aurorax-home-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    {
+        const auto p=root/"Navigation";fs::create_directories(p);
+        const auto open=[](ConsoleHome& app){
+            app.Press(ConsoleHome::GlobalGuide);
+            for(int i=0;i<6;++i)app.Press(ConsoleHome::Down);
+            app.Press(ConsoleHome::Accept);app.Press(ConsoleHome::PageUp);
+        };
+        ConsoleHome app(p.string()+"/",{});app.Load();open(app);
+        assert(app.Navigation().Encode()=="111");
+        app.Press(ConsoleHome::Right);app.Press(ConsoleHome::Right);
+        app.Press(ConsoleHome::Down);app.Press(ConsoleHome::Right);
+        app.Press(ConsoleHome::Down);app.Press(ConsoleHome::Left);
+        assert(app.Navigation().Encode()=="320");app.Press(ConsoleHome::Refresh);
+        ConsoleHome saved(p.string()+"/",{});saved.Load();
+        assert(saved.Navigation().Encode()=="320");open(saved);
+        saved.Press(ConsoleHome::Favorite);assert(saved.Navigation().Encode()=="111");
+        saved.Press(ConsoleHome::Back);saved.Press(ConsoleHome::Back);
+        assert(saved.Navigation().Encode()=="320");
+    }
     {
         const auto p=root/"Resources";fs::create_directories(p);
         ConsoleHome dash(p.string()+"/",{});dash.Load();
