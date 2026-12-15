@@ -1919,6 +1919,18 @@ int main(int argc,char** argv) {
      assert(power.Accept(true,false)==ConsolePower::Requested&&!power.armed);
      assert(ConsolePower::Routine(ConsolePower::Shutdown)==5&&ConsolePower::Routine(ConsolePower::Reboot)==6);
      assert(ConsolePower::Invoke(ConsolePower::Shutdown)==ConsolePower::Unavailable);}
+    {
+        const auto dir=root/"NetworkContext";fs::create_directories(dir);
+        std::ofstream(dir/"aurorax-profile.txt")<<"J\t1\nM\t1\n";
+        ConsoleHome net(dir.string()+"/",{});net.Load();
+        for(int i=0;i<5;++i)net.Press(ConsoleHome::Right);
+        net.Press(ConsoleHome::Accept);net.Press(ConsoleHome::Accept);
+        net.Press(ConsoleHome::Right);net.Press(ConsoleHome::Accept);
+        net.Press(ConsoleHome::Context);assert(net.ContextOpen());
+        net.Press(ConsoleHome::Accept);assert(!net.ContextOpen());
+        net.Press(ConsoleHome::Context);assert(net.ContextOpen());
+        net.Press(ConsoleHome::Back);assert(!net.ContextOpen());
+    }
     {const auto req=SmbProbe::Request();
      assert(req.size()==130&&req[3]==126&&req[4]==0xfe&&SmbProbe::U16(req.data()+68)==36);
      assert(SmbProbe::U16(req.data()+70)==5&&SmbProbe::U16(req.data()+112)==0x0311);

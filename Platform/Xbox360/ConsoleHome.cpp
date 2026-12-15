@@ -931,6 +931,7 @@ void ConsoleHome::MovePin(int direction) {
     row_=neighbor;Rebuild();notice_="Ordem dos jogos fixados salva.";
 }
 bool ConsoleHome::Tick() {
+    const bool internetChanged=internet_.Tick();
     const bool peerChanged=peerProbe_.Tick();
     bool smbChanged=smbProbe_.Tick();
 #if defined(__XSDK__) && defined(INFINITY_EXPERIMENTAL_SMB_MENU)
@@ -966,7 +967,7 @@ bool ConsoleHome::Tick() {
     const bool discChanged=page_==Home&&!storeActive_&&!TransferRunning()&&!quickGuideOpen_&&PollHomeDisc();
     const bool heroChanged=ApprovedCarouselTick(TransferRate::Now());
     const bool subtitleChanged=RefreshLuaSubtitlePage();
-    const bool ftpChanged=ftp_.Tick()||peerChanged||smbChanged||socialChanged||thermalChanged||heroChanged||subtitleChanged||discChanged;
+    const bool ftpChanged=ftp_.Tick()||internetChanged||peerChanged||smbChanged||socialChanged||thermalChanged||heroChanged||subtitleChanged||discChanged;
     if(!TransferRunning() || copyPaused_)return ftpChanged;
     if(transfer_.Status()!=FileTransfer::Running) {
         StartNextCopy();
@@ -1499,7 +1500,7 @@ std::vector<ConsoleHome::ContextAction> ConsoleHome::ContextActions()const{
             add("Sessao SMB",Search);
 #endif
         }else if(systemTab_==1&&!networkPeer_){
-            add("Compartilhamentos SMB",Guide);add("Alterar pasta FTP",Search);
+            add("Testar HTTPS (Open-Meteo)",TestInternet);add("Compartilhamentos SMB",Guide);add("Alterar pasta FTP",Search);
         }else if(systemTab_==1&&networkPeer_){add("Opcoes do teste UDP",Search);add("Configurar IP do outro console",Guide);}
         else if(systemTab_==3&&storeDownloads_){add("Priorizar download selecionado",Search);add("Atualizar downloads",Refresh);}
         else if(systemTab_==7&&!localMilestones_){add("Atualizacao da dashboard",Search);add("Consultar perfis",Refresh);}
@@ -1713,7 +1714,7 @@ std::string ConsoleHome::RemoteSnapshot(bool playback)const{
     out+="]}";return out;
 }
 bool ConsoleHome::RemoteAllowed(Key key)const{
-    if(appearanceEditor_&&resourcesOpen_)return false;
+    if(internet_.Running()||(appearanceEditor_&&resourcesOpen_))return false;
     const bool direction=key==Left||key==Right||key==Up||key==Down;
     const bool paging=key==PageUp||key==PageDown;
     // Remote never confirms editors, native social calls, destructive actions,
@@ -1749,6 +1750,15 @@ bool ConsoleHome::RemoteAllowed(Key key)const{
     return false;
 }
 std::string ConsoleHome::Press(Key key) {
+    if(internet_.Running()){
+        if(key==Back||key==GlobalGuide)internet_.Cancel();
+        if(key!=GlobalGuide)return "";
+    }
+    if(key==TestInternet){
+        if(section_!=System||page_!=Details||systemTab_!=1||smbPage_||networkPeer_)return "";
+        if(PowerBusy()){notice_="Encerre transferencias e servicos ativos antes de testar.";return "";}
+        RefreshNetwork();notice_.clear();internet_.Start(dir_,httpsStatus_);return "";
+    }
     if(key==GlobalGuide||key==Context){
         resourceConfirm_=false;
         if(powerPage_)powerConfirm_.Cancel();
@@ -4289,7 +4299,7 @@ void ConsoleHome::DrawNetwork(HomeCanvas& c) const {
         if(network_.linkMbps)c.TextFit(65,385,number(network_.linkMbps)+" Mbps | "+network_.duplex,18,Muted,510);
         c.TextFit(65,424,httpsStatus_.Label(),20,httpsStatus_.compiled&&httpsStatus_.ssl&&httpsStatus_.https&&httpsStatus_.ca?Lime:Muted,510);
         if(!httpsStatus_.backend.empty())c.TextFit(65,455,httpsStatus_.backend+std::string(httpsStatus_.store?" | Loja ativa":" | Loja bloqueada"),16,Muted,510);
-        c.TextFit(65,500,"Internet e Xbox Live: nao testados",18,Muted,510);
+        c.TextFit(65,500,internet_.Label(),18,Muted,510);
         c.SeriesTile(608,183,626,377,false,200);
         const int yy[]={197,293,389};
         const char* labels[]={"Servidor FTP","Diagnostico UDP / System Link","SMB experimental"};
@@ -4315,7 +4325,7 @@ void ConsoleHome::DrawNetwork(HomeCanvas& c) const {
     c.Text(660,447,ftp_.Running()?(ftp_.Connected()?std::string(c.Tr("FTP: cliente conectado")):std::string(c.Tr("FTP: aguardando cliente"))):std::string(c.Tr("FTP: desligado")),21,ftp_.Running()?Lime:Muted,558);
     c.Text(660,486,ftp_.Running()?std::string(c.Tr("Porta "))+number(ftp_.Port())+" | "+(ftp_.UploadEnabled()?std::string(c.Tr("Leitura/upload")):std::string(c.Tr("Somente leitura"))):std::string("BACK Destino: ")+StoreStorage::Label(FtpRootId()),20,Muted,558);
     c.TextFit(660,530,httpsStatus_.Label(),19,Muted,558);
-    c.TextFit(660,553,"Conexao HTTPS nao testada",15,Muted,558);
+    c.TextFit(660,553,internet_.Label(),15,Muted,558);
     InfinityButtons::Strip(c,45,607,std::string(c.Tr("A Leitura | X Upload | A/X Parar | LB/RB UDP | START SMB | Y Atualizar | B Voltar")),18,Muted,1180);
 }
 void ConsoleHome::DrawEvents(HomeCanvas& c) const {
@@ -4430,7 +4440,7 @@ void ConsoleHome::DrawTransfers(HomeCanvas& c) const {
            (copyQueue_.empty()?"":" | Proximo: "+copyQueue_.front().name),18,Muted,1145);
     c.Text(45,609,TransferRunning()?
            (copyPaused_?"A Retomar | X Cancelar fila | B Voltar":"A Pausar | X Cancelar fila | B Voltar"):
-           "B Voltar | Downloads de internet no PC",18,Muted,1180);
+           "B Voltar | Downloads HTTPS na Loja",18,Muted,1180);
 }
 void ConsoleHome::DrawArtEditor(HomeCanvas& c) const {
     c.Text(44,78,"Personalizar arte",40,White,1190);
@@ -4609,9 +4619,9 @@ void ConsoleHome::DrawSection(HomeCanvas& c) const {
         };
         static const char* const details[]={
             "Capacidade e espaco livre dos dispositivos.",
-            "FTP LAN: leitura e upload opcional; ativacao manual.",
-            "Memoria do kernel; sensores e ventoinha pendentes.",
-            "Transferencias locais; downloads de internet pendentes.",
+            "BACK abre o teste HTTPS e as opcoes de rede.",
+            "Memoria, sensores e diagnostico de refrigeracao.",
+            "Fila de copias locais e downloads da Loja.",
             "Diagnostico somente leitura do launch.ini.",
             "Historico de operacoes da dashboard.",
             "Instalacao dos arquivos acessiveis pelo leitor DVD.",

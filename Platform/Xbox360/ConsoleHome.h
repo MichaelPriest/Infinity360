@@ -10,7 +10,7 @@
 #include "StorageInfo.h"
 #include "TransferRate.h"
 #include "NetworkInfo.h"
-#include "HttpsStatus.h"
+#include "InternetProbe.h"
 #include "LanPeerProbe.h"
 #include "LanPeerConfig.h"
 #include "SmbProbe.h"
@@ -57,7 +57,7 @@ namespace InfinityLua { struct Library; struct SubtitleResult; }
 class ConsoleHome {
 public:
     enum Key { Left=MenuLeft, Right=MenuRight, Up=MenuUp, Down=MenuDown, Accept=MenuAccept, Back=MenuBack,
-               Favorite=MenuFavorite, Refresh=MenuRefresh, PageUp=MenuPageUp, PageDown=MenuPageDown, Guide=MenuGuide, Search=MenuSearch, TvGroups=MenuGroups, TvClearHistory=MenuClearHistory, TvSettings=MenuSettings, GlobalGuide=100, Context=101 };
+               Favorite=MenuFavorite, Refresh=MenuRefresh, PageUp=MenuPageUp, PageDown=MenuPageDown, Guide=MenuGuide, Search=MenuSearch, TvGroups=MenuGroups, TvClearHistory=MenuClearHistory, TvSettings=MenuSettings, GlobalGuide=100, Context=101, TestInternet=102 };
     ConsoleHome(const std::string& dataDir, const std::vector<std::string>& gameRoots, unsigned initialLayout=1);
     void Load();
     bool RemoteAllowed(Key key)const;
@@ -73,7 +73,7 @@ public:
     bool AnimationsEnabled()const{return (appearanceEditor_?appearanceDraft_:appearance_).animations!=0;}
     uint64_t VisualScene()const;
     std::string ClockLabel(int64_t epoch)const{return ClockWeather::Time(epoch,clockSettings_.offset);}
-    bool TakeWeatherRequest(unsigned& city){if(!weatherPending_)return false;weatherPending_=false;city=clockSettings_.city;return city!=0;}
+    bool TakeWeatherRequest(unsigned& city){if(internet_.Running()||!weatherPending_)return false;weatherPending_=false;city=clockSettings_.city;return city!=0;}
     bool WeatherAutoDue(int64_t now);
     bool ApprovedHeader()const{return page_==Home&&layout_==1&&!storeActive_&&!homeEditing_&&!importPreview_;}
     void WeatherResult(const ClockWeather::Reading& reading,const std::string& message){if(reading.valid&&reading.city==clockSettings_.city)weather_=reading;lastWeatherAttempt_=std::time(nullptr);notice_=message;}
@@ -312,6 +312,7 @@ private:
     void ReturnToSettings();
     NetworkSnapshot network_;
     InfinityHttps::Status httpsStatus_;
+    InfinityHttps::InternetProbe internet_;
     LanPeerProbe peerProbe_;
     bool networkPeer_=false,peerEditing_=false,peerOptions_=false;
     unsigned peerMode_=0,peerDuration_=0;

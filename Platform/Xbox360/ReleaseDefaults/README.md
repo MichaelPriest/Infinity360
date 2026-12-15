@@ -42,3 +42,9 @@ V0.3.18: R3 no repositório sincroniza um manifesto fixado em source.tsv, com co
 V0.3.19: A atualiza scripts gerenciados com recibo SHA-256 e backup da primeira versão. LB restaura a original com confirmação. Scripts modificados ou antigos sem recibo não são sobrescritos; X remove apenas correspondência exata ao catálogo e seu backup gerenciado. Sem execução automática.
 
 V0.3.20: sources.tsv configura até sete repositórios adicionais; RB seleciona fonte, R3 sincroniza com confirmação. Cada fonte tem cache próprio, pin SHA-256 e prefixo de nomes instalados. Cadastro por arquivo local; nenhuma fonte externa distribuída.
+
+## Teste de internet
+
+Em Sistema > Rede, pressione BACK, escolha Testar HTTPS (Open-Meteo) e confirme com A. B cancela. O teste consulta o DNS do console e envia somente os cabeçalhos de uma requisição HEAD para api.open-meteo.com, sem localização ou credenciais. O host precisa estar em infinity360-store-hosts.txt e o pacote precisa conter cacert.pem.
+
+HTTPS OK indica que o servidor respondeu por uma conexão com certificado validado. HTTP 4xx e 5xx indicam recusa da requisição ou erro do serviço. O teste não verifica Xbox Live, a autorização de canais IPTV ou a disponibilidade de outros servidores.
