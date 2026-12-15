@@ -1,5 +1,10 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.96 Alpha — Resumo do teste de controle
+
+- START alterna entre o desenho e o resumo de 13 botões e gatilhos. No resumo, Y mede o maior desvio de cada analógico em repouso e X inicia um novo teste.
+- A medição usa um segundo de preparação e dois de leitura. Os resultados ficam apenas na sessão e não alteram a sensibilidade.
+
 ## V0.3.95 Alpha — Controle interativo
 
 - O diagnóstico mostra o controle do Xbox 360 de frente, com botões nas posições físicas, movimento dos dois analógicos, pressão dos gatilhos e identificação do jogador.

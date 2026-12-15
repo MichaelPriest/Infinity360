@@ -195,10 +195,15 @@ static int captureScreens(const char* atlas,const char* destination) {
         ok=save("123-controles",ui)&&ok;
         for(int i=0;i<3;++i)ui.Press(ConsoleHome::Down);
         ui.Press(ConsoleHome::Accept);assert(ui.TestingPad());
+        ui.ObservePad({0});
         ui.ObservePad({0,0x1100,8,24200,8300,-12800,-9600,153,229});
         ok=save("124-teste-controle",ui)&&ok;
         ui.ObservePad({0,0x4081,1,-32768,0,32767,-32768,255,0});
         ok=save("125-teste-direcional",ui)&&ok;
+        ui.ObservePad({0,16},0);
+        ui.ObservePad({0,32768},10);
+        for(int i=1;i<=30;++i)ui.ObservePad({0,0,0,865,211,-530,151},10+i*100);
+        ok=save("126-resumo-controle",ui)&&ok;
         ui.Press(ConsoleHome::Context);
         ui.Press(ConsoleHome::PageDown);
         ui.Press(ConsoleHome::Up);
@@ -498,6 +503,21 @@ int main(int argc,char** argv) {
     assert(argc==2);
     namespace fs=std::filesystem;
     const auto root=fs::temp_directory_path()/("aurorax-home-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    {
+        PadReport report;
+        using Sample=ConsoleHome::PadSample;
+        report.Update(Sample{0,0x1001,0,0,0,0,0,127,255},0,0);
+        report.Update(Sample{0,16},0,10);
+        assert(report.visible&&report.seen==0x1011&&report.peak[0]==127&&report.peak[1]==255);
+        report.Update(Sample{0,32768},0,100);
+        for(int i=1;i<=30;++i)report.Update(Sample{0,0,0,i<10?32767:1400,0,-32768,0},0,100+i*100);
+        assert(report.phase==PadReport::Complete&&report.samples==20&&report.rest[0]==1400&&report.rest[1]==32768);
+        assert(report.seen==0x1011);
+        report.Update(Sample{0,32768},0,3200);report.Update(Sample{0},0,4000);
+        assert(report.phase==PadReport::Interrupted);
+        report.Update(Sample{0,16384},0,4100);
+        assert(!report.visible&&!report.seen&&!report.peak[1]);
+    }
     {
         const auto p=root/"Navigation";fs::create_directories(p);
         const auto open=[](ConsoleHome& app){

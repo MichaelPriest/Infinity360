@@ -1770,7 +1770,7 @@ void ConsoleHome::ControllerChanged(){
 }
 std::string ConsoleHome::Press(Key key) {
     if(testingPad_){
-        if(key==Context){testingPad_=false;padSample_={};padSeen_=0;}
+        if(key==Context){testingPad_=false;padSample_={};padReport_={};}
         return "";
     }
     if(internet_.Running()){
@@ -6016,7 +6016,7 @@ void ConsoleHome::PressAppearance(Key key){
             case StLayout:cycle(layoutDraft_,DashboardLayout::Count);break;
             case StArtwork:cycle(appearanceDraft_.artwork,AppearanceSettings::ArtworkCount);break;
             case StPadTest:
-                if(key==Accept){testingPad_=true;padSample_={};padSeen_=0;}
+                if(key==Accept){testingPad_=true;padSample_={};padReport_={};}
                 break;
             case StSensitivity:cycle(navigationDraft_.sensitivity,4);break;
             case StSpeed:cycle(navigationDraft_.speed,4);break;
@@ -6071,18 +6071,71 @@ void ConsoleHome::PressAppearance(Key key){
         }
     }
 }
-bool ConsoleHome::ObservePad(const PadSample& input){
+bool ConsoleHome::ObservePad(const PadSample& input,uint64_t now){
     if(!testingPad_)return false;
     const auto& old=padSample_;
-    if(old.slot!=input.slot)padSeen_=0;
+    if(old.slot!=input.slot)padReport_={};
     const bool changed=old.slot!=input.slot||old.buttons!=input.buttons||old.direction!=input.direction||
         old.lx/400!=input.lx/400||old.ly/400!=input.ly/400||old.rx/400!=input.rx/400||
         old.ry/400!=input.ry/400||old.lt!=input.lt||old.rt!=input.rt;
+    // Ignore the A press used to enter the test until released.
+    const auto previous=old.slot==input.slot?old.buttons:input.buttons&0x1000u;
+    const bool updated=input.slot>=0&&padReport_.Update(input,previous,now);
     padSample_=input;
-    padSeen_|=input.buttons;
-    return changed;
+    return changed||updated;
+}
+void ConsoleHome::DrawPadReport(HomeCanvas& c)const{
+    const auto& r=padReport_;
+    const char* labels[]={"Cima","Baixo","Esquerda","Direita","A","B","X","Y","LB","RB","L3","R3","START"};
+    const unsigned bits[]={1,2,4,8,4096,8192,16384,32768,256,512,64,128,16};
+    unsigned count=0;
+    for(auto mask:bits)if(r.seen&mask)++count;
+    c.TextFit(48,40,"Resumo do controle "+number(padSample_.slot+1),34,White,900);
+    c.TextFit(48,96,"Volte ao desenho com START para testar os comandos que faltam.",19,Muted,1170);
+    c.SeriesTile(46,147,620,476,false);
+    c.TextFit(70,170,"Botões testados",24,White,360);
+    c.TextFit(521,170,number(count)+" / 13",23,Lime,126);
+    for(unsigned i=0;i<13;++i){
+        const int x=70+(i/7)*288,y=226+(i%7)*54;
+        const bool done=(r.seen&bits[i])!=0;
+        c.Translucent(x,y,268,43,done?Lime:Muted,done?25:13,8);
+        c.TextFit(x+13,y+9,labels[i],18,White,125);
+        c.TextFit(x+149,y+10,done?"Testado":"Pendente",16,done?Lime:Muted,110);
+    }
+    c.SeriesTile(686,147,547,194,false);
+    c.TextFit(710,170,"Pressão máxima dos gatilhos",23,White,500);
+    for(int i=0;i<2;++i){
+        const int y=231+i*52;
+        c.Text(712,y,i?"RT":"LT",19,White,52);
+        c.Box(770,y+7,330,10,0xff37463eu,5);
+        if(r.peak[i])c.Box(770,y+7,330*r.peak[i]/255,10,Lime,5);
+        c.TextFit(1120,y,number(r.peak[i]*100/255)+"%",18,White,90);
+    }
+    c.SeriesTile(686,360,547,263,false);
+    c.TextFit(710,383,"Analógicos em repouso",23,White,500);
+    if(r.phase==PadReport::Complete){
+        c.TextFit(710,431,"Maior desvio em um eixo durante 2 segundos",18,Muted,496);
+        for(int i=0;i<2;++i){
+            const int x=711+i*249;
+            c.TextFit(x,482,i?"Direito":"Esquerdo",18,Muted,214);
+            c.TextFit(x,516,number(PadReport::Percent(r.rest[i]))+"%",30,White,212);
+        }
+        const bool drift=!Navigation().DigitalOnly()&&r.rest[0]>=Navigation().Threshold();
+        c.TextFit(710,574,drift?"O esquerdo atingiu o limite de navegação.":"Y para medir novamente",17,drift?0xffffc15cu:Lime,495);
+    }else if(r.phase==PadReport::Idle||r.phase==PadReport::Interrupted){
+        c.TextFit(710,444,r.phase==PadReport::Idle?"Pressione Y e solte os dois analógicos.":"Medição interrompida. Pressione Y para repetir.",18,Lime,496);
+        c.TextFit(710,494,"A medição começa após 1 segundo.",18,Muted,496);
+        c.TextFit(710,531,"Deixe o controle parado por mais 2 segundos.",18,Muted,496);
+    }else{
+        c.TextFit(710,450,r.phase==PadReport::Prepare?"Solte os analógicos":"Medindo. Não mova os analógicos.",21,Lime,490);
+        c.Box(710,517,492,12,0xff37463eu,6);
+        if(r.progress)c.Box(710,517,492*r.progress/30,12,Lime,6);
+    }
+    c.Footer();
+    InfinityButtons::Strip(c,48,673,"START Desenho | Y Medir repouso | X Reiniciar teste | BACK Sair",18,White,1175);
 }
 void ConsoleHome::DrawPadTest(HomeCanvas& c)const{
+    if(padReport_.visible){DrawPadReport(c);return;}
     const auto& p=padSample_;
     using namespace InfinityButtons;
     c.TextFit(48,37,"Teste do controle",36,White,820);
@@ -6092,7 +6145,7 @@ void ConsoleHome::DrawPadTest(HomeCanvas& c)const{
     auto disc=[&](int x,int y,int r,unsigned color){c.Stroke(x,y,x,y,color,2*r);};
     auto light=[&](int x,int y,int r,unsigned mask){
         if(p.buttons&mask){c.Translucent(x-r-9,y-r-9,2*r+18,2*r+18,Lime,67,r+9);disc(x,y,r+4,Lime);}
-        else if(padSeen_&mask)disc(x,y+r+6,4,Lime);
+        else if(padReport_.seen&mask)disc(x,y+r+6,4,Lime);
     };
     // Shoulders sit behind the front shell, with trigger travel above them.
     for(int side=0;side<2;++side){
@@ -6106,7 +6159,7 @@ void ConsoleHome::DrawPadTest(HomeCanvas& c)const{
         c.Box(x-84,182,168,70,black,25);
         c.Box(x-80,186,160,62,p.buttons&mask?Lime:rim,22);
         c.CenterText(x-67,189,134,side?"RB":"LB",18,p.buttons&mask?black:White);
-        if(padSeen_&mask)disc(x+37,201,4,p.buttons&mask?black:Lime);
+        if(padReport_.seen&mask)disc(x+37,201,4,p.buttons&mask?black:Lime);
     }
     c.PadShell();
     // Physical thumb travel is independent of menu sensitivity and D-pad mode.
@@ -6131,7 +6184,7 @@ void ConsoleHome::DrawPadTest(HomeCanvas& c)const{
         const unsigned mask=1u<<i;
         if(p.buttons&mask)c.Box(x-14,y-14,28,28,Lime,5);
         for(int sign:{-1,1})c.Stroke(x+dx*6,y+dy*6,x-dx*3+sign*dy*6,y-dy*3+sign*dx*6,black,3);
-        if(padSeen_&mask)disc(546+dx*21,421+dy*21,3,Lime);
+        if(padReport_.seen&mask)disc(546+dx*21,421+dy*21,3,Lime);
     }
     disc(546,421,14,0xff565e65u);
     for(int i=0;i<4;++i){
@@ -6145,7 +6198,7 @@ void ConsoleHome::DrawPadTest(HomeCanvas& c)const{
         c.Box(x-33,275,66,29,black,14);
         c.Box(x-30,277,60,24,p.buttons&(i?16:32)?Lime:0xff555d63u,12);
         c.CenterText(x-32,279,64,i?"START":"BACK",13,p.buttons&(i?16:32)?black:White);
-        if(i&&(padSeen_&16))disc(x,313,4,Lime);
+        if(i&&(padReport_.seen&16))disc(x,313,4,Lime);
     }
     disc(640,290,46,black);disc(640,290,42,rim);
     if(p.slot>=0&&p.slot<4){
@@ -6168,7 +6221,7 @@ void ConsoleHome::DrawPadTest(HomeCanvas& c)const{
     c.CenterText(450,539,380,Navigation().DigitalOnly()?"Só D-pad":"D-pad e analógico",18,Muted);
     c.CenterText(450,573,380,std::string("Menu   /   ")+direction,22,Lime);
     c.Footer();
-    InfinityButtons::Strip(c,48,673,"BACK Sair do teste",19,White,1150);
+    InfinityButtons::Strip(c,48,673,"START Resumo | BACK Sair do teste",19,White,1150);
 }
 void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
     if(resourcesOpen_){DrawResources(c);return;}

@@ -1,6 +1,7 @@
 #pragma once
 #include "GameScanner.h"
 #include "MenuNavigation.h"
+#include "PadReport.h"
 #include "HomeCanvas.h"
 #include "CloudTv.h"
 #include "TvRemoteProtocol.h"
@@ -78,7 +79,7 @@ public:
         int lx=0,ly=0,rx=0,ry=0,lt=0,rt=0;
     };
     bool TestingPad()const{return testingPad_;}
-    bool ObservePad(const PadSample& input);
+    bool ObservePad(const PadSample& input,uint64_t now=TransferRate::Now());
     uint64_t VisualScene()const;
     const NavigationSettings& Navigation()const{return appearanceEditor_?navigationDraft_:navigation_;}
     bool CategoryFocused()const{
@@ -562,7 +563,8 @@ private:
     bool resourcesOpen_=false,resourceConfirm_=false;
     bool testingPad_=false;
     PadSample padSample_;
-    unsigned padSeen_=0;
+    PadReport padReport_;
+    void DrawPadReport(HomeCanvas&)const;
     void DrawPadTest(HomeCanvas&)const;
     NavigationSettings navigation_,navigationDraft_;
     unsigned resourceGroup_=0,resourceRow_=0;
