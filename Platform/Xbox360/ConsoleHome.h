@@ -72,6 +72,7 @@ public:
     unsigned Language()const{return language_;}
     bool AnimationsEnabled()const{return (appearanceEditor_?appearanceDraft_:appearance_).animations!=0;}
     uint64_t VisualScene()const;
+    size_t FeaturedKey()const{return ApprovedHeader()?approvedHero_:0;}
     std::string ClockLabel(int64_t epoch)const{return ClockWeather::Time(epoch,clockSettings_.offset);}
     bool TakeWeatherRequest(unsigned& city){if(internet_.Running()||!weatherPending_)return false;weatherPending_=false;city=clockSettings_.city;return city!=0;}
     bool WeatherAutoDue(int64_t now);
@@ -521,6 +522,7 @@ private:
     bool layoutPreview_=false;
     void DrawModernHome(HomeCanvas& c,unsigned style,bool preview=false)const;
     void DrawApprovedHome(HomeCanvas& c,bool preview=false)const;
+    void DrawContents(HomeCanvas&,const std::string&,int64_t)const;
     void DrawApprovedHeader(HomeCanvas& c,bool weatherFocused)const;
     std::vector<const Game*> ApprovedShelf()const;
     size_t approvedPage_=0,approvedHero_=0;

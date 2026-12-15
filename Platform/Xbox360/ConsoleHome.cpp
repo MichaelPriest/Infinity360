@@ -5203,9 +5203,20 @@ uint64_t ConsoleHome::VisualScene()const{
     flag(thermalPage_);flag(coolingPage_);flag(achievementsPage_);flag(saveCenter_);
     flag(discSetActive_);flag(updateActive_);flag(powerPage_);
     key=(key<<4)|unsigned(page_==Home?0:section_==System?systemTab_:subtab_)&15u;
-    return key;
+    flag(resourcesOpen_);flag(resourceConfirm_);flag(weatherPanel_);flag(storeConfirm_);
+    flag(homeEditing_);flag(importPreview_);flag(quickGuideEditing_);
+    unsigned panel=0;
+    if(resourcesOpen_)panel=resourceGroup_;
+    else if(appearanceEditor_)panel=settingsCategory_;
+    else if(page_!=Home&&section_==Iptv)panel=tv_.VisualScene();
+    else if(ApprovedHeader())panel=unsigned(approvedPage_);
+    return key*65537u+panel;
 }
 void ConsoleHome::Draw(HomeCanvas& c,const std::string& clock,int64_t now) const {
+    DrawContents(c,clock,now);
+    c.FinishScene();
+}
+void ConsoleHome::DrawContents(HomeCanvas& c,const std::string& clock,int64_t now) const {
     if(artDirty_) {c.ClearLocalArt();artDirty_=false;}
     if(wallpaperDirty_){c.ClearWallpaper();wallpaperDirty_=false;}
     c.SetTheme(appearanceEditor_?themeDraft_:theme_);c.SetLanguage(appearanceEditor_?languageDraft_:language_);
@@ -6422,7 +6433,7 @@ bool ConsoleHome::PressApprovedHome(Key key){
 void ConsoleHome::OpenApprovedSlot(){
     using namespace ApprovedHome;
     const int selected=focus_;const auto shelf=ApprovedShelf();
-    if(selected==Home)return;
+    if(selected==Home){focus_=Hero;return;}
     if(selected==LibraryLink){searchTerm_.clear();Enter(Library);return;}
     if(selected==Weather){weatherPanel_=true;notice_.clear();if(clockSettings_.city&&!weather_.valid)weatherPending_=true;return;}
     if(selected==Hero||CoverSlot(selected)){
@@ -6525,7 +6536,10 @@ void ConsoleHome::DrawApprovedHome(HomeCanvas& c,bool preview)const{
     for(int i=0;i<Hero;++i){
         if(!NavSlot(i))continue;
         const auto a=Geometry(i);
-        if(i==active)c.Box(a.x,a.y,a.w,a.h,accent,12);
+        if(i==active){
+            const int pad=c.FocusInset();
+            c.Box(a.x+pad,a.y+pad/2,a.w-2*pad,a.h-pad,accent,12);
+        }
         approvedIcon(c,i,a.x+15,a.y+10,26,i==active?0xff0b1412u:White);
         c.TextFit(a.x+50,a.y+10,c.Tr(names[i]),21,i==active?0xff0b1412u:White,a.w-62);
     }
@@ -6562,10 +6576,13 @@ void ConsoleHome::DrawApprovedHome(HomeCanvas& c,bool preview)const{
     if(!hasBackdrop&&featured&&appearance.ShowCover()){
         auto cover=ArtPath(*featured,true);if(!cover.empty())c.LocalArt(cover,true,hero.x+hero.w-160,hero.y+12,137,205,false,8);
     }
-    c.Box(hero.x+30,hero.y+28,23,3,accent,1);
-    c.TextFit(hero.x+63,hero.y+18,"EM DESTAQUE",15,accent,230);
-    c.TextFit(hero.x+28,hero.y+54,shelf.empty()?std::string("INFINITY 360"):featured->name,49,White,448);
-    c.TextFit(hero.x+31,hero.y+121,shelf.empty()?"Adicione jogos ao HDD ou USB":"Xbox 360   /   Biblioteca local",18,0xffdfedeau,390);
+    const unsigned remaining=preview?0:100-c.FeaturedProgress();
+    if(remaining)c.Translucent(hero.x+2,hero.y+2,hero.w-4,hero.h-4,0xff071015u,remaining*165/100,10);
+    const int slide=int(remaining*18/100);
+    c.Box(hero.x+30+slide,hero.y+28,23,3,accent,1);
+    c.TextFit(hero.x+63+slide,hero.y+18,"EM DESTAQUE",15,accent,230);
+    c.TextFit(hero.x+28+slide,hero.y+54,shelf.empty()?std::string("INFINITY 360"):featured->name,49,White,448);
+    c.TextFit(hero.x+31+slide,hero.y+121,shelf.empty()?"Adicione jogos ao HDD ou USB":"Xbox 360   /   Biblioteca local",18,0xffdfedeau,390);
     c.Box(hero.x+30,hero.y+166,180,41,active==Hero?accent:White,20);
     InfinityButtons::Draw(c,InfinityButtons::A,hero.x+43,hero.y+174,25);
     c.TextFit(hero.x+76,hero.y+175,shelf.empty()?"Biblioteca":"Ver detalhes",17,0xff101710u,127);

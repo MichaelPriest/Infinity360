@@ -809,8 +809,9 @@ int main(){
         if(p.safeArea!=menu.SafeArea()){p.safeArea=menu.SafeArea();dirty=true;}
         const auto motionNow=TransferRate::Now();
         const bool animate=menu.AnimationsEnabled()&&!idleScreen.Active();
-        motion.Observe(motionNow,menu.VisualScene(),uiInput,animate);
+        motion.Observe(motionNow,(menu.VisualScene()<<1)|unsigned(!pendingLaunch.empty()),uiInput,animate,menu.FeaturedKey());
         const auto animation=motion.Sample(motionNow,animate);
+        canvas.SetFeaturedAnimation(animation.featured);
         canvas.SetFocusAnimation(animation.focus);canvas.SetSceneAnimation(animation.scene);
         if(animation.redraw||uiInput)dirty=true;
         if(dirty&&idleScreen.Active())IdleScreen::Draw(canvas,idleScreen.Step());

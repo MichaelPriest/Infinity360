@@ -1,5 +1,11 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.87 Alpha — Movimento e controle
+
+- Entrada suave das páginas, categorias e painéis, incluindo o menu IPTV. O foco se expande ao navegar e a troca de destaque tem uma transição independente.
+- A em Início seleciona o destaque. Configurações > Aparência > Animações de foco desativa os efeitos.
+- O movimento para ao concluir cada transição e durante o protetor de tela.
+
 ## V0.3.86 Alpha — Interface e navegação
 
 - A tela inicial destaca o foco do controle e gera paisagens locais para jogos sem arte.

@@ -28,6 +28,7 @@ public:
     void PlayerMessage(const std::string& text) { notice_=text; }
     std::string RemoteCatalog(unsigned offset,const std::string& query,int64_t now)const;
     size_t Count() const { return catalog_.Items().size(); }
+    unsigned VisualScene()const{return unsigned(view_)*256u+unsigned(tab_);}
     bool CanSearch()const{return view_==Browse&&tab_!=TvSources;}
     bool RemoteAllowed(MenuKey key)const{
         if(view_==Settings||view_==ClearHistory)return false;

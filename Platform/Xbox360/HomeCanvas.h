@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <algorithm>
 #include <vector>
 #include "UiLanguage.h"
 #include "AppearanceSettings.h"
@@ -41,6 +42,10 @@ public:
     void SetFocusAnimation(unsigned percent){focusAnimation_=percent>100?100:percent;}
     void SetSceneAnimation(unsigned percent){sceneAnimation_=percent>100?100:percent;}
     void SceneAccent();
+    void SetFeaturedAnimation(unsigned p){featuredAnimation_=std::min(p,100u);}
+    unsigned FeaturedProgress()const{return appearance_.animations?featuredAnimation_:100;}
+    int FocusInset()const{return appearance_.animations?int((100-focusAnimation_)*5/100):0;}
+    void FinishScene();
     void TextFit(int x,int y,const std::string& text,int size,unsigned color,int maxWidth);
     void Translucent(int x,int y,int w,int h,unsigned color,unsigned opacity,int radius=0);
     void Landscape(int x,int y,int w,int h,const std::string& title);
@@ -67,7 +72,7 @@ private:
     };
     std::vector<ArtEntry> localArt_;
     std::vector<unsigned> frame_, art_;
-    unsigned theme_=0,language_=0,focusAnimation_=100,sceneAnimation_=100;
+    unsigned theme_=0,language_=0,focusAnimation_=100,sceneAnimation_=100,featuredAnimation_=100;
     AppearanceSettings appearance_;
     std::string wallpaperPath_;
     bool wallpaperTried_=false;

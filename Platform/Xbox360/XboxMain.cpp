@@ -348,8 +348,9 @@ int main() {
         const bool transferChanged=menu.Tick();
         SYSTEMTIME time; GetLocalTime(&time);
         const auto motionNow=TransferRate::Now();
-        motion.Observe(motionNow,menu.VisualScene(),uiInput,menu.AnimationsEnabled());
+        motion.Observe(motionNow,menu.VisualScene(),uiInput,menu.AnimationsEnabled(),menu.FeaturedKey());
         const auto animation=motion.Sample(motionNow,menu.AnimationsEnabled());
+        canvas.SetFeaturedAnimation(animation.featured);
         canvas.SetFocusAnimation(animation.focus);canvas.SetSceneAnimation(animation.scene);
         if(uiInput || animation.redraw || transferChanged || minute!=time.wMinute) {
             char clock[12]; std::sprintf(clock,"%02u:%02u",unsigned(time.wHour),unsigned(time.wMinute));

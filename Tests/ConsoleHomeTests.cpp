@@ -141,6 +141,9 @@ static int captureScreens(const char* atlas,const char* destination) {
 #endif
     ConsoleHome approved(dir,roots);approved.Load();assert(approved.ApprovedHeader());
     ok=save("01-inicio",approved)&&ok;
+    { ConsoleHome nav(dir,roots);nav.Load();nav.Press(ConsoleHome::Accept);
+      const auto hero=nav.FeaturedKey();nav.Press(ConsoleHome::Favorite);
+      assert(nav.FeaturedKey()!=hero); }
     for(int theme : {1,3}){
         auto folder=root/("Palette"+std::to_string(theme));
         fs::create_directories(folder);
@@ -156,6 +159,35 @@ static int captureScreens(const char* atlas,const char* destination) {
         for(int i=0;i<6;++i)ui.Press(ConsoleHome::Down);
         ui.Press(ConsoleHome::Accept);
         ok=save("111-aparencia",ui)&&ok;
+        if(std::getenv("INFINITY_CAPTURE_MOTION")){
+            DashboardMotion motion;
+            motion.Observe(0,ui.VisualScene(),false,true);
+            int index=0;
+            const auto step=[&](ConsoleHome::Key key,bool page){
+                const auto before=ui.VisualScene();
+                ui.Press(key);
+                assert((before!=ui.VisualScene())==page);
+                const unsigned now=1000u*(index/8+1);
+                motion.Observe(now,ui.VisualScene(),true,ui.AnimationsEnabled());
+                for(unsigned ms=0;ms<=280;ms+=40){
+                    const auto frame=motion.Sample(now+ms,true);
+                    canvas.SetFocusAnimation(frame.focus);
+                    canvas.SetSceneAnimation(frame.scene);
+                    ok=save(("motion-"+std::to_string(1000+index++)).c_str(),ui)&&ok;
+                }
+            };
+            step(ConsoleHome::Down,false);
+            step(ConsoleHome::Up,false);
+            for(int i=0;i<4;++i)step(ConsoleHome::PageDown,true);
+            step(ConsoleHome::Down,false);
+            step(ConsoleHome::Accept,true);
+            step(ConsoleHome::PageDown,true);
+            step(ConsoleHome::PageDown,true);
+            step(ConsoleHome::Down,false);
+            step(ConsoleHome::Back,true);
+            fs::remove_all(root);
+            return ok?0:1;
+        }
         for(int i=0;i<4;++i)ui.Press(ConsoleHome::PageDown);
         ui.Press(ConsoleHome::Down);ui.Press(ConsoleHome::Accept);
         ok=save("112-recursos",ui)&&ok;
@@ -1798,8 +1830,23 @@ int main(int argc,char** argv) {
         const auto mid=motion.Sample(200,true);assert(mid.focus>0&&mid.focus<100&&mid.scene>0&&mid.scene<100);
         assert(motion.Sample(260,true).focus==100);assert(motion.Sample(330,true).scene==100);
         assert(!motion.Sample(331,true).redraw);
+        motion.Observe(332,2,false,true,1);
+        auto carousel=motion.Sample(332,true);
+        assert(carousel.redraw&&carousel.scene==100&&carousel.featured==0);
+        motion.Observe(333,2,false,false,1);
+        assert(motion.Sample(333,false).redraw&&!motion.Sample(334,false).redraw);
+        HomeCanvas slide;
+        slide.Box(0,0,1280,720,0xff112233u);
+        slide.Box(0,100,100,10,0xffffffffu);
+        slide.SetSceneAnimation(0);slide.FinishScene();
+        assert(slide.Pixels()[112*1280+5]==0xffffffffu&&slide.Pixels()[100*1280+5]!=0xffffffffu);
+        slide.SetSceneAnimation(100);slide.FinishScene();
+        assert(slide.Pixels()[112*1280+5]==0xffffffffu);
         motion.Observe(340,3,true,true);assert(motion.Sample(340,false).focus==100);
         assert(!motion.Sample(341,false).redraw);
+        motion.Observe(342,5,true,true);
+        motion.Observe(345,6,true,true);
+        assert(motion.Sample(345,true).scene==0);
         motion.Observe(350,4,true,true);assert(motion.Sample(349,true).scene==100);
     }
     // Appearance: invalid profile values leave the old preferences intact.
