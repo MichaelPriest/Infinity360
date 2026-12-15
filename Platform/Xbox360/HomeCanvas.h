@@ -43,7 +43,9 @@ public:
     void SceneAccent();
     void TextFit(int x,int y,const std::string& text,int size,unsigned color,int maxWidth);
     void Translucent(int x,int y,int w,int h,unsigned color,unsigned opacity,int radius=0);
+    void Landscape(int x,int y,int w,int h,const std::string& title);
     void Shade(int x,int y,int w,int h,unsigned color,unsigned leftAlpha,unsigned rightAlpha);
+    static int TextWidth(const std::string& text,int size);
     void CenterText(int x,int y,int w,const std::string& text,int size,unsigned color);
     void Image(int sx, int sy, int sw, int sh, int x, int y, int w, int h, unsigned tint = 0xffffffffu);
     bool ProfilePicture(const std::vector<unsigned char>& rgba,int x,int y,int size);

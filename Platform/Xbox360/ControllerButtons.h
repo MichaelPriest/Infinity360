@@ -44,9 +44,10 @@ inline void Strip(HomeCanvas& c,int x,int y,const std::string& text,int size,uns
     std::vector<int> widths;int total=0;
     for(const auto& item:items){
         const int glyph=(item.first<0?0:Width(item.first,h)+5)+(item.second<0?0:Width(item.second,h)+3);
-        const int wanted=glyph+std::max(size*2,int(item.label.size())*size/2)+gap;
+        const int wanted=glyph+HomeCanvas::TextWidth(item.label,size)+gap;
         widths.push_back(wanted);total+=wanted;
     }
+    const int spacing=items.empty()?0:std::min(32,std::max(0,maxWidth-total)/int(items.size()));
     int used=0;
     for(size_t i=0;i<items.size();++i){
         const auto& item=items[i];
@@ -55,7 +56,7 @@ inline void Strip(HomeCanvas& c,int x,int y,const std::string& text,int size,uns
         if(item.first>=0&&pos+Width(item.first,h)<=end){Draw(c,item.first,pos,y,h);pos+=Width(item.first,h)+3;}
         if(item.second>=0&&pos+Width(item.second,h)<=end){Draw(c,item.second,pos,y,h);pos+=Width(item.second,h)+3;}
         if(end>pos)c.TextFit(pos,y+2,item.label,size,color,end-pos);
-        used+=allotted;
+        used+=allotted+spacing;
     }
 }
 }

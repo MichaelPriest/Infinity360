@@ -141,6 +141,27 @@ static int captureScreens(const char* atlas,const char* destination) {
 #endif
     ConsoleHome approved(dir,roots);approved.Load();assert(approved.ApprovedHeader());
     ok=save("01-inicio",approved)&&ok;
+    for(int theme : {1,3}){
+        auto folder=root/("Palette"+std::to_string(theme));
+        fs::create_directories(folder);
+        std::ofstream(folder/"aurorax-profile.txt")<<std::ifstream(root/"aurorax-profile.txt").rdbuf()<<"T\t"<<theme<<"\nJ\t1\nM\t1\n";
+        ConsoleHome variant(folder.string()+"/",roots);
+        variant.Load();
+        variant.Press(ConsoleHome::Down);
+        ok=save(theme==1?"114-tema-1":"115-tema-3",variant)&&ok;
+    }
+    {
+        ConsoleHome ui(dir,roots);ui.Load();
+        ui.Press(ConsoleHome::GlobalGuide);
+        for(int i=0;i<6;++i)ui.Press(ConsoleHome::Down);
+        ui.Press(ConsoleHome::Accept);
+        ok=save("111-aparencia",ui)&&ok;
+        for(int i=0;i<4;++i)ui.Press(ConsoleHome::PageDown);
+        ui.Press(ConsoleHome::Down);ui.Press(ConsoleHome::Accept);
+        ok=save("112-recursos",ui)&&ok;
+        ui.Press(ConsoleHome::PageDown);ui.Press(ConsoleHome::PageDown);
+        ok=save("113-recursos-rede",ui)&&ok;
+    }
     {ConsoleHome groups(dir,roots);groups.Load();for(int i=0;i<5;++i)groups.Press(ConsoleHome::Right);groups.Press(ConsoleHome::Accept);ok=save("72-home-grupos",groups)&&ok;groups.Press(ConsoleHome::Back);assert(groups.ApprovedHeader());}
     {using namespace ApprovedHome;
      ConsoleHome profile(dir,roots);profile.Load();
@@ -1697,7 +1718,15 @@ int main(int argc,char** argv) {
     assert(std::string(ConsoleStatus::StateLabel(true,99))=="Estado desconhecido");
     // Each palette preserves opaque alpha, warnings and media pixels.
     {
+        assert(HomeCanvas::TextWidth("Guia",18)==HomeCanvas::TextWidth("Gu",18)+HomeCanvas::TextWidth("ia",18));
         HomeCanvas palette;
+        palette.Landscape(10,10,100,90,"Teste");
+        std::vector<unsigned> sample(palette.Pixels(),palette.Pixels()+1280*110);
+        palette.Landscape(10,10,100,90,"Teste");
+        palette.Landscape(-1,10,100,90,"Outro");
+        assert(std::equal(sample.begin(),sample.end(),palette.Pixels()));
+        palette.Landscape(10,10,100,90,"Outro");
+        assert(!std::equal(sample.begin(),sample.end(),palette.Pixels()));
         unsigned accents[HomeCanvas::ThemeCount]={};
         for(unsigned t=0;t<HomeCanvas::ThemeCount;++t){
             palette.SetTheme(t);palette.Box(0,0,1,1,0xff9dec31u);accents[t]=palette.Pixels()[0];

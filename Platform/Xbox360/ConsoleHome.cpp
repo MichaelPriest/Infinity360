@@ -5232,7 +5232,7 @@ void ConsoleHome::Draw(HomeCanvas& c,const std::string& clock,int64_t now) const
     if(quickGuideOpen_){DrawQuickGuide(c);return;}
     if(contextOpen_){DrawContext(c);return;}
     if(approvedGroup_>=0)return;
-    if(!ContextActions().empty())c.TextFit(1016,65,"BACK Opcoes",15,Lime,218);
+    if(!approved&&!appearanceEditor_&&!ContextActions().empty())c.TextFit(1016,65,"BACK Opcoes",15,Lime,218);
     if(TransferRunning() && !(section_==System && page_==Details && systemTab_==3)) {
         c.Text(690,71,(copyPaused_?std::string("Fila pausada"):std::string("Copia ")+number(transfer_.Percent())+"%")+
                " | "+number(copyQueue_.size())+" aguardando",16,Lime,540);
@@ -5272,12 +5272,24 @@ void ConsoleHome::Draw(HomeCanvas& c,const std::string& clock,int64_t now) const
     if(page_==Listing&&section_==System){InfinityButtons::Strip(c,45,674,"A Abrir | LB/RB Categoria | Y Atualizar | B Voltar | L3 Guia",19,White,1190);return;}
     if(page_==Home&&homeDiscKnown_&&((approved&&focus_==ApprovedHome::Hero)||(layout_>DashboardLayout::TopIcons&&focus_==DashboardLayout::DiscSlot))){InfinityButtons::Strip(c,45,674,"A Executar DVD | X Converter GOD | START Extrair | Y Atualizar | L3 Guia",18,White,1190);return;}
     if(contentActive_||artEditing_||discSetActive_||updateActive_||fileAction_||collectionPicker_||searchActive_){InfinityButtons::Strip(c,45,674,"B Voltar",19,White,1190);return;}
-    buttonHint(c,45,"A",importPreview_?"Importar":section_==System && page_==Details && systemTab_==3 && TransferRunning()?(copyPaused_?"Retomar":"Pausar"):"Selecionar",0xff428914u);
-    if(!approved||ApprovedHome::CoverSlot(focus_))buttonHint(c,254,"B",approved?"Girar capa":"Voltar",0xffb83c28u);
-    if(!approved||ApprovedHome::CoverSlot(focus_)||focus_==ApprovedHome::Hero)buttonHint(c,429,"X",approved&&ApprovedHome::CoverSlot(focus_)?"Favorito":approved&&focus_==ApprovedHome::Hero?"Destaque":page_==Home && !homeEditing_ && !importPreview_?"Importar":(artEditing_ || (page_==Home && homeEditing_))?"Restaurar":section_==System && page_==Details && systemTab_==3?"Cancelar":
-        section_==Files && page_!=Home && !searchActive_?"Copiar":"Favorito",0xff117db1u);
-    buttonHint(c,632,"Y",(artEditing_ || (page_==Home && homeEditing_))?"Salvar":"Atualizar",0xffb3820du);
-    if(approved){const auto storage=std::find_if(storageVolumes_.begin(),storageVolumes_.end(),[](const StorageVolume& v){return v.available;});if(storage!=storageVolumes_.end())c.TextFit(850,679,StorageInfo::FormatBytes(storage->freeBytes)+" livres",16,White,390);}
+    if(approved){
+        using namespace ApprovedHome;
+        const char* hints=CoverSlot(focus_)?"A Detalhes | B Girar | X Favorito | START Fixar | LB/RB Página | L3 Guia":
+            focus_==Hero?"A Detalhes | X Próximo | Y Atualizar | L3 Guia | BACK Opções":
+            focus_==LibraryLink?"A Biblioteca | START Baixar capas | L3 Guia | BACK Opções":
+            "A Selecionar | Y Atualizar | START Personalizar | L3 Guia | BACK Opções";
+        InfinityButtons::Strip(c,30,677,hints,18,White,1010);
+        const auto storage=std::find_if(storageVolumes_.begin(),storageVolumes_.end(),[](const StorageVolume& v){return v.available;});
+        if(storage!=storageVolumes_.end()){
+            InfinityIcons::Draw(c,14,1052,677,23,Muted);
+            c.TextFit(1084,678,StorageInfo::FormatBytes(storage->freeBytes)+" livres",16,Muted,165);
+        }
+        return;
+    }
+    buttonHint(c,45,"A","Selecionar",0xff428914u);
+    buttonHint(c,254,"B","Voltar",0xffb83c28u);
+    buttonHint(c,429,"X",page_==Home?"Importar":section_==Files?"Copiar":"Favorito",0xff117db1u);
+    buttonHint(c,632,"Y","Atualizar",0xffb3820du);
 }
 
 #if defined(__XSDK__) && defined(INFINITY_EXPERIMENTAL_SMB_MENU)
@@ -5839,22 +5851,37 @@ void ConsoleHome::PressResources(Key key){
 }
 void ConsoleHome::DrawResources(HomeCanvas& c)const{
     c.TextFit(48,82,"Recursos",36,White,600);
-    c.TextFit(48,139,"Preferencias locais. Recursos XAM experimentais dependem do perfil e do console.",18,Muted,1170);
+    c.TextFit(48,133,"Escolha uma categoria com LB e RB",18,Muted,750);
+    const int icons[]={23,14,7,8,InfinityIcons::Avatar,3};
+    c.GroupGlass(45,178,324,392);
+    c.GroupGlass(384,178,844,392);
     for(unsigned i=0;i<resourceGroups;++i){
-        const int y=190+i*63;
-        c.SeriesTile(48,y,315,55,i==resourceGroup_);
-        c.TextFit(66,y+15,resources[i].name,19,White,275);
+        const int y=189+i*62;
+        const bool here=i==resourceGroup_;
+        if(here){c.Translucent(53,y,308,55,Lime,25,9);c.Box(53,y+12,4,31,Lime,2);}
+        InfinityIcons::Draw(c,icons[i],69,y+14,27,here?Lime:Muted);
+        c.TextFit(110,y+15,resources[i].name,19,here?White:Muted,245);
     }
     for(unsigned i=0;i<6;++i){
         const auto& r=resources[resourceGroup_].items[i];if(!r.name)break;
-        const int y=190+i*63;
-        c.SeriesTile(385,y,840,55,i==resourceRow_);
-        c.TextFit(405,y+15,r.name,20,White,465);
-        c.TextFit(880,y+15,resourceEnabled_[i]?(resourceAvailable_[i]?"Habilitado":"Salvo / indisponivel"):
-            (resourceAvailable_[i]?"Desabilitado":"Indisponivel"),18,resourceAvailable_[i]?Lime:Muted,320);
+        const int y=189+i*62;
+        const bool enabled=resourceEnabled_[i],available=resourceAvailable_[i];
+        if(i==resourceRow_)c.SeriesTile(395,y,821,55,true);
+        else if(i)c.Translucent(416,y-4,775,1,White,30);
+        c.TextFit(420,y+14,r.name,20,available?White:Muted,438);
+        const std::string state=available?(enabled?"Ativado":"Desativado"):(enabled?"Salvo / indisponível":"Indisponível");
+        const unsigned tint=available&&enabled?Lime:Muted;
+        c.TextFit(1112-HomeCanvas::TextWidth(state,17),y+16,state,17,tint,245);
+        c.Translucent(1132,y+14,58,27,tint,available?88:32,13);
+        c.Box(1136+(enabled?31:0),y+18,19,19,tint,9);
     }
-    c.TextFit(48,590,resourceConfirm_?(resourceEnabled_[resourceRow_]?"A confirma desativacao | B cancela":"A confirma ativacao | B cancela"):
-        "LB/RB muda a categoria. A altera o recurso selecionado.",19,Lime,1170);
+    const auto& selected=resources[resourceGroup_].items[resourceRow_];
+    std::string detail=resourceAvailable_[resourceRow_]?"A preferência fica salva neste console.":"Esta versão ou o serviço do Xbox não oferece o recurso.";
+    if(resourceAvailable_[resourceRow_]&&selected.dependency)
+        for(const auto& group:resources)for(const auto& dep:group.items)
+            if(dep.key&&std::string(dep.key)==selected.dependency)detail=std::string("Requer ")+dep.name+".";
+    if(resourceConfirm_)detail=std::string(resourceEnabled_[resourceRow_]?"Desativar ":"Ativar ")+selected.name+"?   A confirma   /   B cancela";
+    c.TextFit(49,590,detail,19,resourceConfirm_?Lime:White,1170);
 }
 
 namespace {
@@ -5891,7 +5918,7 @@ const SettingGroup SettingsGroups[]={
     {"Sistema",2,14,{StStorage,StResources}},
     {"Rede",1,7,{StNetwork}},
     {"Plugins e scripts",1,42,{StPlugins}},
-    {"Energia e comportamento",1,11,{StPower}}
+    {"Energia",1,11,{StPower}}
 };
 constexpr unsigned SettingsGroupCount=sizeof(SettingsGroups)/sizeof(SettingsGroups[0]);
 }
@@ -6004,7 +6031,10 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
     c.GroupGlass(44,164,278,450);
     for(unsigned i=0;i<SettingsGroupCount;++i){
         const int y=174+int(i)*54;const bool selected=i==settingsCategory_;
-        c.SeriesTile(52,y,262,48,selected,selected?215:174);
+        if(selected){
+            c.Translucent(52,y,262,48,Lime,27,9);
+            c.Box(52,y+9,4,30,Lime,2);
+        }
         InfinityIcons::Draw(c,SettingsGroups[i].icon,64,y+11,25,selected?Lime:White);
         c.TextFit(101,y+12,c.Tr(SettingsGroups[i].name),19,White,203);
     }
@@ -6021,26 +6051,37 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
     for(unsigned i=0;i<group.count;++i){
         const auto& row=SettingsRows[group.rows[i]];const int y=218+int(i)*62;
         const bool selected=i==appearanceRow_,link=row.id==StPaths||row.id>=StStorage;
-        c.SeriesTile(346,y,535,55,selected,selected?215:184);
+        if(selected)c.SeriesTile(346,y,535,55,true,215);
+        else if(i)c.Translucent(359,y-3,508,1,Muted,34);
         InfinityIcons::Draw(c,rowIcons[row.id],358,y+14,26,selected?Lime:White);
         c.TextFit(396,y+16,c.Tr(row.name),19,White,285);
-        c.TextFit(685,y+16,link?c.Tr("Abrir >"):("< "+values[row.id]+" >"),18,selected?Lime:Muted,185);
+        const std::string value=link?c.Tr("Abrir >"):selected?"< "+values[row.id]+" >":values[row.id];
+        c.TextFit(865-std::min(185,HomeCanvas::TextWidth(value,17)),y+16,value,17,selected?Lime:Muted,185);
     }
     const auto& selected=SettingsRows[group.rows[appearanceRow_]];
     c.SeriesTile(904,164,330,450,false,210);
     InfinityIcons::Draw(c,rowIcons[selected.id],922,181,35,Lime);
-    c.TextFit(967,185,c.Tr("Ajuda contextual"),20,White,250);
+    c.TextFit(967,185,c.Tr("Opções"),20,White,250);
     c.TextFit(921,236,c.Tr(selected.name),22,White,298);
     // Word wrap without allocating a second framebuffer; max three help lines.
     const std::string help=c.Tr(selected.help);std::string line;unsigned y=279;
     std::istringstream words(help);std::string word;
     while(words>>word){if(!line.empty()&&line.size()+word.size()>32){c.TextFit(921,y,line,18,Muted,298);y+=28;line.clear();}if(!line.empty())line+=" ";line+=word;}
     if(!line.empty())c.TextFit(921,y,line,18,Muted,298);
-    if(selected.id==StTheme||selected.id==StGlass||selected.id==StAnimation||selected.id==StBackground||selected.id==StDim||selected.id==StLayout){
-        c.SeriesTile(921,380,296,128,false,184);
-        c.SeriesTile(937,393,145,76,true,190);
-        c.SeriesTile(1030,421,168,69,false,198);
-        c.TextFit(936,512,c.Tr("BACK: Previa da Home"),17,Lime,280);
+    if(settingsCategory_==0){
+        // The same theme swatches and landscape renderer as the full Home.
+        c.Translucent(921,357,296,143,0xff050e10u,220,9);
+        c.Box(931,368,61,10,Lime,4);
+        for(int i=0;i<4;++i)c.Translucent(1002+i*55,371,43,4,White,90,2);
+        c.Landscape(932,388,158,64,"Infinity");
+        c.Shade(932,388,158,64,0xff070c12u,196,0);
+        c.Box(942,411,61,5,White,2);c.Box(942,431,34,9,Lime,4);
+        for(int i=0;i<3;++i){
+            c.SeriesTile(1097+37*i,388,34,64);
+            InfinityIcons::Draw(c,i==0?14:i==1?15:8,1105+37*i,405,18,White);
+        }
+        for(int i=0;i<6;++i)c.SeriesTile(932+i*46,459,42,32,i==0);
+        c.TextFit(935,511,c.Tr("BACK: Previa da Home"),17,Lime,280);
     }else c.TextFit(921,445,c.Tr(selected.id==StPaths||selected.id>=StStorage?"A: Abrir painel":"A / Esq / Dir: Alterar"),19,Lime,298);
     c.TextFit(921,565,c.Tr(SettingsDirty()?"Alteracoes nao salvas":"Configuracoes salvas"),17,SettingsDirty()?Lime:Muted,298);
     c.TextFit(48,627,c.Tr("LB/RB: categorias | Cima/baixo: opcoes | Esq/dir: alterar"),17,Muted,1170);
@@ -6451,10 +6492,15 @@ void ConsoleHome::DrawApprovedHeader(HomeCanvas& c,bool weatherFocused)const{
     const ThermalTelemetry empty;
     const auto& reading=current?headerThermal_:empty;
     const bool warning=ThermalAdvisory::Evaluate(reading,thermalLimit_)==ThermalAdvisory::Reached;
-    approvedIcon(c,26,378,27,18,White);
-    c.TextFit(401,14,"CPU "+reading.CompactCelsius(0)+" | GPU "+reading.CompactCelsius(1),12,warning?0xffffb34du:White,157);
-    c.TextFit(401,31,"EDRAM "+reading.CompactCelsius(2)+" | SYS "+reading.CompactCelsius(3),11,Muted,157);
-    c.TextFit(401,47,"IP "+(network_.ipv4.empty()?std::string("-"):network_.ipv4),11,Muted,157);
+    if(current&&(reading.available[0]||reading.available[1])){
+        approvedIcon(c,26,382,25,24,warning?0xffffb34du:accent);
+        c.TextFit(416,17,"CPU "+reading.CompactCelsius(0)+" | GPU "+reading.CompactCelsius(1),13,warning?0xffffb34du:White,142);
+        c.TextFit(416,39,"EDRAM "+reading.CompactCelsius(2)+" | SYS "+reading.CompactCelsius(3),12,Muted,142);
+    }else{
+        approvedIcon(c,7,383,25,25,network_.ipv4.empty()?Muted:accent);
+        c.TextFit(418,16,"Rede local",17,White,140);
+        c.TextFit(418,38,network_.ipv4.empty()?"Sem endereço IP":network_.ipv4,14,Muted,140);
+    }
     DrawSocialHeader(c,572,12,189);
     c.SeriesTile(772,12,266,52,weatherFocused);
     const bool has=weather_.valid&&weather_.city==clockSettings_.city&&clockSettings_.city;
@@ -6478,9 +6524,10 @@ void ConsoleHome::DrawApprovedHome(HomeCanvas& c,bool preview)const{
     c.GlassBand(82,66,85);
     for(int i=0;i<Hero;++i){
         if(!NavSlot(i))continue;
-        const auto a=Geometry(i);if(i==active)c.SeriesTile(a.x,a.y,a.w,a.h,true,210);
-        approvedIcon(c,i,a.x+15,a.y+10,26,i==active?accent:White);
-        c.TextFit(a.x+50,a.y+10,c.Tr(names[i]),21,White,a.w-62);
+        const auto a=Geometry(i);
+        if(i==active)c.Box(a.x,a.y,a.w,a.h,accent,12);
+        approvedIcon(c,i,a.x+15,a.y+10,26,i==active?0xff0b1412u:White);
+        c.TextFit(a.x+50,a.y+10,c.Tr(names[i]),21,i==active?0xff0b1412u:White,a.w-62);
     }
     c.Translucent(28,148,1224,1,0xff709b82u,75);
     const auto hero=Geometry(ApprovedHome::Hero);c.SeriesTile(hero.x,hero.y,hero.w,hero.h,active==Hero);
@@ -6499,20 +6546,35 @@ void ConsoleHome::DrawApprovedHome(HomeCanvas& c,bool preview)const{
         auto bg=ArtPath(*featured,false);if(!bg.empty())art=c.LocalArt(bg,false,hero.x+2,hero.y+2,hero.w-4,hero.h-4,true,10);
     }
     if(!art&&!shelf.empty()&&appearance.ShowBackdrop()){
-        illustration=builtinArt(*featured,hero.x+hero.w/3,hero.y+5,hero.w*2/3-5,hero.h-10);art=illustration;
+        illustration=builtinArt(*featured,hero.x+hero.w-487,hero.y+4,483,hero.h-8);art=illustration;
     }
-    if(art)c.Shade(hero.x+8,hero.y+8,hero.w-16,hero.h-16,0xff070c0au,230,4);
-    else if(!shelf.empty()&&appearance.ShowCover()){
-        auto cover=ArtPath(*featured,true);if(!cover.empty())c.LocalArt(cover,true,hero.x+hero.w-155,hero.y+10,145,210);
+    const bool hasBackdrop=art;
+    if(!art&&appearance.ShowBackdrop()){
+        c.Landscape(hero.x+4,hero.y+4,hero.w-8,hero.h-8,featured?featured->name:"Infinity");art=true;
     }
-    c.Text(hero.x+30,hero.y+22,"XBOX 360  |  "+std::string(c.Tr("Destaque")),17,White,hero.w-60);
-    c.TextFit(hero.x+30,hero.y+61,shelf.empty()?std::string("INFINITY 360"):featured->name,45,White,435);
-    c.TextFit(hero.x+30,hero.y+124,shelf.empty()?"Adicione jogos ao HDD ou USB":"Biblioteca local | Xbox 360",19,Muted,390);
-    c.Box(hero.x+30,hero.y+177,162,36,accent,9);
-    InfinityButtons::Draw(c,InfinityButtons::A,hero.x+40,hero.y+183,25);
-    c.TextFit(hero.x+74,hero.y+179,shelf.empty()?"Biblioteca":"Detalhes",19,0xff101710u,110);
-    if(illustration)c.TextFit(hero.x+hero.w-130,hero.y+hero.h-25,"Arte ilustrativa",12,White,121);
-    for(size_t i=0;i<std::min(HeroSize,shelf.size());++i)c.Box(hero.x+hero.w/2-25+int(i)*15,hero.y+hero.h-13,8,8,i==Featured(preview?0:approvedHero_,shelf.size())?accent:Muted,4);
+    if(art){
+        c.Shade(hero.x+4,hero.y+4,hero.w-8,hero.h-8,0xff071015u,245,8);
+        if(illustration){
+            c.Box(hero.x+4,hero.y+4,199,hero.h-8,0xff071015u,6);
+            c.Shade(hero.x+203,hero.y+4,158,hero.h-8,0xff071015u,255,0);
+        }
+    }
+    if(!hasBackdrop&&featured&&appearance.ShowCover()){
+        auto cover=ArtPath(*featured,true);if(!cover.empty())c.LocalArt(cover,true,hero.x+hero.w-160,hero.y+12,137,205,false,8);
+    }
+    c.Box(hero.x+30,hero.y+28,23,3,accent,1);
+    c.TextFit(hero.x+63,hero.y+18,"EM DESTAQUE",15,accent,230);
+    c.TextFit(hero.x+28,hero.y+54,shelf.empty()?std::string("INFINITY 360"):featured->name,49,White,448);
+    c.TextFit(hero.x+31,hero.y+121,shelf.empty()?"Adicione jogos ao HDD ou USB":"Xbox 360   /   Biblioteca local",18,0xffdfedeau,390);
+    c.Box(hero.x+30,hero.y+166,180,41,active==Hero?accent:White,20);
+    InfinityButtons::Draw(c,InfinityButtons::A,hero.x+43,hero.y+174,25);
+    c.TextFit(hero.x+76,hero.y+175,shelf.empty()?"Biblioteca":"Ver detalhes",17,0xff101710u,127);
+    if(illustration)c.TextFit(hero.x+hero.w-112,hero.y+hero.h-27,"Arte ilustrativa",12,White,102);
+    int dot=hero.x+235;
+    for(size_t i=0;i<std::min(HeroSize,shelf.size());++i){
+        const bool chosen=i==Featured(preview?0:approvedHero_,shelf.size());
+        c.Box(dot,hero.y+183,chosen?23:7,7,chosen?accent:Muted,3);dot+=chosen?31:15;
+    }
     if(active==Hero)c.SeriesFocus(hero.x,hero.y,hero.w,hero.h);
     }
     const char* quick[]={"Gerenciar","Rede e mídia","Perfil e serviços"};
@@ -6523,14 +6585,22 @@ void ConsoleHome::DrawApprovedHome(HomeCanvas& c,bool preview)const{
         if(!GroupSlot(i))continue;
         const auto a=Geometry(i);c.SeriesTile(a.x,a.y,a.w,a.h,i==active);
         const int item=order[GroupPosition(i)];
-        approvedIcon(c,icons[item],a.x+(a.w-49)/2,a.y+27,49,i==active?accent:White);
-        c.CenterText(a.x+7,a.y+96,a.w-14,quick[item],19,White);
-        c.CenterText(a.x+7,a.y+138,a.w-14,lines[item][0],15,Muted);
-        c.CenterText(a.x+7,a.y+163,a.w-14,lines[item][1],15,Muted);
-        c.CenterText(a.x+7,a.y+199,a.w-14,"Abrir >",14,accent);
+        const unsigned tint[]={0xff99edbfu,0xff79d6ffu,0xffd0afffu};
+        const unsigned ink=i==active?accent:tint[item];
+        c.Translucent(a.x+3,a.y+3,a.w-6,a.h-6,ink,19,10);
+        c.Translucent(a.x+16,a.y+18,55,55,ink,32,16);
+        approvedIcon(c,icons[item],a.x+27,a.y+29,33,ink);
+        c.TextFit(a.x+15,a.y+94,quick[item],17,White,a.w-22);
+        c.TextFit(a.x+15,a.y+128,lines[item][0],15,Muted,a.w-22);
+        c.TextFit(a.x+15,a.y+151,lines[item][1],15,Muted,a.w-22);
+        c.Stroke(a.x+18,a.y+201,a.x+40,a.y+201,ink,2);
+        c.Stroke(a.x+33,a.y+194,a.x+40,a.y+201,ink,2);
+        c.Stroke(a.x+33,a.y+208,a.x+40,a.y+201,ink,2);
     }
-    c.Box(30,410,3,22,accent,1);c.Text(44,403,"Meus Jogos ("+number(shelf.size())+")",25,White,850);
-    c.TextFit(935,410,number(page+1)+"/"+number(Pages(shelf.size())),16,Muted,118);
+    c.Text(29,403,"Meus jogos",25,White,250);
+    c.Translucent(192,407,66,27,accent,26,12);
+    c.CenterText(192,410,66,number(shelf.size()),16,accent);
+    if(Pages(shelf.size())>1)c.TextFit(935,410,number(page+1)+"/"+number(Pages(shelf.size())),16,Muted,118);
     if(active==LibraryLink)c.SeriesTile(1070,400,182,37,true);
     c.TextFit(1087,410,"Ver biblioteca >",17,White,161);
     for(size_t i=0;i<visible;++i){
@@ -6544,9 +6614,13 @@ void ConsoleHome::DrawApprovedHome(HomeCanvas& c,bool preview)const{
         bool demo=false;
         if(!reverse&&!cover&&appearance.ShowBackdrop()){const auto file=ArtPath(game,false);if(!file.empty())cover=c.LocalArt(file,false,a.x+2,a.y+2,a.w-4,a.h-4,true,10);}
         if(!reverse&&!cover&&appearance.ShowBackdrop()){demo=builtinArt(game,a.x+5,a.y+5,a.w-10,a.h-10);cover=demo;}
+        if(!cover&&!reverse&&(appearance.ShowCover()||appearance.ShowBackdrop())){
+            c.Landscape(a.x+3,a.y+3,a.w-6,a.h-6,game.name);
+            cover=true;
+        }
         if(cover){for(int dy=0;dy<55;++dy)c.Translucent(a.x+5,a.y+a.h-60+dy,a.w-10,1,0xff090f0bu,unsigned(80+dy*3));}
         else {approvedIcon(c,1,a.x+(a.w-42)/2,a.y+47,42,Muted);c.CenterText(a.x+3,a.y+10,a.w-6,"XBOX 360",13,Muted);c.CenterText(a.x+3,a.y+100,a.w-6,reverse?"Sem verso":"Sem capa",13,Muted);}
-        c.TextFit(a.x+12,a.y+a.h-32,game.name,17,White,a.w-24);
+        c.TextFit(a.x+12,a.y+a.h-36,game.name,16,White,a.w-22);
         if(reverse)c.TextFit(a.x+9,a.y+8,"VERSO",12,White,a.w-18);
         if(demo)c.TextFit(a.x+9,a.y+8,"Arte ilustrativa",12,White,a.w-18);
         if(Starred(game))InfinityIcons::Draw(c,21,a.x+a.w-25,a.y+7,18,accent);
@@ -6555,13 +6629,7 @@ void ConsoleHome::DrawApprovedHome(HomeCanvas& c,bool preview)const{
     }
     if(shelf.empty())c.Text(45,477,"Nenhum jogo localizado. Y Atualizar biblioteca.",23,Muted,1160);
     if(preview)c.Text(40,636,"Previa de layout | B Voltar ao editor",17,accent,1180);
-    else {
-        namespace IB=InfinityButtons;
-        if(CoverSlot(active)){IB::Draw(c,IB::LB,30,630,27);IB::Hint(c,IB::RB,74,630,27,"Página",105,White);IB::Hint(c,IB::Start,240,630,27,"Fixar",100,White);}
-        else if(active==Hero){IB::Hint(c,IB::X,30,632,22,"Próximo destaque",220,White);IB::Hint(c,IB::L3,300,632,22,"Guia",100,White);}
-        else if(active==LibraryLink){IB::Hint(c,IB::A,30,632,22,"Biblioteca",145,White);IB::Hint(c,IB::Start,220,632,22,"Baixar capas faltantes",260,White);}
-        else {IB::Hint(c,IB::L3,30,630,27,"Guia",110,White);IB::Hint(c,IB::Start,180,630,27,"Personalizar",200,White); }
-    }
+
 }
 
 bool ConsoleHome::WeatherAutoDue(int64_t now){

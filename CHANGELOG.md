@@ -1,5 +1,11 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.86 Alpha — Interface e navegação
+
+- A tela inicial destaca o foco do controle e gera paisagens locais para jogos sem arte.
+- Aparência mostra uma prévia do tema. Recursos separa a categoria ativa da opção em foco e indica o estado dos interruptores.
+- O rodapé calcula a largura das legendas pelos caracteres renderizados.
+
 ## V0.3.85 Alpha — Controle, diagnóstico de rede e recursos
 
 - Configurações > Sistema > Recursos reúne 35 preferências. A disponibilidade varia conforme a compilação e as funções exportadas pelo console.

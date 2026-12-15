@@ -336,6 +336,54 @@ void HomeCanvas::Stroke(int x0,int y0,int x1,int y1,unsigned color,int width){
             if(coverage>0){auto& dest=frame_[y*Width+x];dest=blend(color,dest,unsigned(coverage*255+0.5f));}
         }
 }
+// Procedural artwork for titles without a cover. Stable across launches and
+// devices, no disk writes, textures, additional frame buffer or network calls.
+void HomeCanvas::Landscape(int x,int y,int w,int h,const std::string& title){
+    if(w<32||h<32||x<0||y<0||w>Width-x||h>Height-y)return;
+    unsigned seed=2166136261u;
+    for(unsigned char ch:title)seed=(seed^ch)*16777619u;
+    const auto random=[&](){seed=1664525u*seed+1013904223u;return seed>>8;};
+    static const unsigned colors[][4]={
+        {0xff223066,0xffff897a,0xff704889,0xffffe7a6},
+        {0xff101e59,0xff53d9e9,0xff225da0,0xffd7ffff},
+        {0xff481f70,0xfff88fe1,0xff8039a2,0xffffd1be},
+        {0xff0b3647,0xff9beac2,0xff257981,0xfff9fed6},
+        {0xff712440,0xffffb152,0xffa83e46,0xffffeca8},
+        {0xff201955,0xff9595fe,0xff4549ac,0xfff5c6fe}
+    };
+    const auto& pal=colors[(seed>>4)%6];
+    const int sun=w*(52+int(random()%24))/100,cy=h*(31+int(random()%12))/100,r=std::min(h/6,w/5);
+    for(int j=0;j<h;++j){
+        const int corner=std::min(j,h-1-j),cut=corner<8?8-int(std::sqrt(64-(7-corner)*(7-corner))):0;
+        auto* line=&frame_[(y+j)*Width+x];
+        std::fill(line+cut,line+w-cut,blend(pal[1],pal[0],std::min(255,j*390/h)));
+        const int dy=j-cy;
+        if(std::abs(dy)<r){
+            const int half=int(std::sqrt(r*r-dy*dy));
+            std::fill(line+std::max(cut,sun-half),line+std::min(w-cut,sun+half),pal[3]);
+        }
+    }
+    for(int i=0;i<w/6;++i){
+        const int px=9+random()%(w-18),py=6+random()%(h/4);
+        auto& dest=frame_[(y+py)*Width+x+px];dest=blend(0xffffffff,dest,80+random()%150);
+    }
+    for(int layer=0;layer<4;++layer){
+        int height=0,next=0,base=0;
+        const int step=std::max(8,w/(10-layer));
+        const auto peak=[&](){return h*(34+layer*11+int(random()%22))/100;};
+        height=peak();next=peak();
+        const unsigned ink=blend(0xff091125,pal[2],layer*66);
+        for(int i=0;i<w;++i){
+            if(i-base==step){base=i;height=next;next=peak();}
+            const int top=height+(next-height)*(i-base)/step+int(random()%3);
+            const int edge=std::min(i,w-1-i);
+            const int bottom=h-(edge<8?8-int(std::sqrt(64-(7-edge)*(7-edge))):0);
+            for(int j=top;j<bottom;++j)
+                frame_[(j+y)*Width+x+i]=ink;
+        }
+    }
+}
+
 void HomeCanvas::Shade(int x,int y,int w,int h,unsigned color,unsigned a,unsigned b){
     if(w<=0||h<=0)return;color=ThemeColor(color);a=std::min(a,255u);b=std::min(b,255u);
     for(int j=std::max(0,-y);j<h&&y+j<Height;++j)
@@ -358,8 +406,16 @@ void HomeCanvas::NeonBackground(){
         frame_[y*Width+x]=ThemeColor(0xff000000u|(rr<<16)|(g<<8)|bb);
     }
 }
+int HomeCanvas::TextWidth(const std::string& text,int size){
+    int width=0;
+    for(size_t i=0;i<text.size();){
+        const auto cp=std::max(32u,nextGlyph(text,i));
+        width+=(glyphWidths[cp-32]*size+11)/22;
+    }
+    return width;
+}
 void HomeCanvas::CenterText(int x,int y,int w,const std::string& text,int size,unsigned color){
-    int width=0;for(size_t i=0;i<text.size();){unsigned cp=nextGlyph(text,i);if(cp<32)cp=' ';width+=(glyphWidths[cp-32]*size+11)/22;}
+    const int width=TextWidth(text,size);
     Text(x+std::max(0,(w-width)/2),y,text,size,color,w-std::max(0,(w-width)/2));
 }
 
@@ -490,7 +546,7 @@ void HomeCanvas::DimBackdrop(){
 void HomeCanvas::TextFit(int x,int y,const std::string& text,int size,unsigned color,int maxWidth){
     if(size<=0||maxWidth<=0)return;
     auto advance=[&](unsigned cp){if(cp<32)cp=' ';return (glyphWidths[cp-32]*size+11)/22;};
-    int total=0;for(size_t i=0;i<text.size();)total+=advance(nextGlyph(text,i));
+    const int total=TextWidth(text,size);
     if(total<=maxWidth){Text(x,y,text,size,color,maxWidth);return;}
     const int dots=3*advance('.');
     if(dots>maxWidth)return;
