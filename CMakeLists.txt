@@ -216,3 +216,9 @@ add_test(NAME update_persistent_paths_tests COMMAND update_persistent_paths_test
 add_executable(boot_health_tests Tests/BootHealthTests.cpp)
 target_include_directories(boot_health_tests PRIVATE Platform/Xbox360)
 add_test(NAME boot_health_tests COMMAND boot_health_tests)
+
+if(UNIX)
+  add_executable(update_preference_backup_tests Tests/UpdatePreferenceBackupTests.cpp)
+  target_include_directories(update_preference_backup_tests PRIVATE Platform/Xbox360)
+  add_test(NAME update_preference_backup_tests COMMAND update_preference_backup_tests)
+endif()
