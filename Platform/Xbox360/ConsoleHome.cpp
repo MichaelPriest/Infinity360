@@ -6449,7 +6449,10 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
             InfinityIcons::Draw(c,i==0?14:i==1?15:8,1105+37*i,405,18,White);
         }
         for(int i=0;i<6;++i)c.SeriesTile(932+i*46,459,42,32,i==0);
-        c.TextFit(935,511,c.Tr("BACK: Previa da Home"),17,Lime,280);
+        if(themeDraft_==HomeCanvas::DefinitiveTheme){
+            c.TextFit(935,505,"INFINITY DEFINITIVE",17,Lime,280);
+            c.TextFit(935,530,"BACK: Previa da Home",15,Muted,280);
+        }else c.TextFit(935,511,c.Tr("BACK: Previa da Home"),17,Lime,280);
     }else c.TextFit(921,445,c.Tr(selected.id==StPaths||selected.id>=StStorage?"A: Abrir painel":"A / Esq / Dir: Alterar"),19,Lime,298);
     c.TextFit(921,565,c.Tr(SettingsDirty()?"Alteracoes nao salvas":"Configuracoes salvas"),17,SettingsDirty()?Lime:Muted,298);
     c.TextFit(48,627,"Cima na primeira opção abre categorias   |   Esq/dir altera   |   LB/RB troca categoria",17,Muted,1170);
