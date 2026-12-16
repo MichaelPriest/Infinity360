@@ -4,6 +4,7 @@
 #include "UpdateInstalledPackage.h"
 #include "UpdateCoordinator.h"
 #include "BootPlatformAdapter.h"
+#include "UpdateActivation.h"
 namespace infinity {
 enum ZipRegistrationResult { ZipRejected, ZipInstallFailed, ZipInstalledUnregistered, ZipRegistered };
 // Explicit opt-in entry point. Does not change autoboot or activate a candidate.
@@ -47,5 +48,36 @@ inline ZipRegistrationResult installAndPublishDashboard(
         return ZipInstalledUnregistered;
     }
     return ZipRegistered;
+}
+
+enum ManagedUpdateResult { ManagedRejected, ManagedInstallFailed, ManagedUnregistered, ManagedNotActivated, ManagedStaged };
+inline ManagedUpdateResult installPublishAndStageDashboard(
+    const FileWorkspace& ws,const StoreItem& item,const std::string& root,
+    const std::string& journal,const std::string& snapshots,
+    const std::string& runningVersion,BootFlush flush,BootVerifyExecutable verify,
+    const std::function<bool(unsigned long long,unsigned long long)>& progress,
+    std::string& error){
+    BootJournalEntry entry;
+    UpdatePackageRegistry previous,result;
+    if(!flush||!verify||loadBootStorage(journal,entry)<0||
+       entry.state.stable!=runningVersion||entry.state.pending||!entry.state.candidate.empty()||
+       !discoverCompatibleSnapshot(snapshots,entry.state,previous)){
+        error="Estado de inicializacao indisponivel ou ocupado.";return ManagedRejected;
+    }
+    const std::string personal=StoreStorage::Personal(root,item.storage);
+    BootPlatformAdapter platform(personal,journal,previous,flush,verify,0);
+    if(!platform.executableReady(runningVersion)){
+        error="Versao estavel indisponivel.";return ManagedRejected;
+    }
+    std::string published;
+    const ZipRegistrationResult installed=installAndPublishDashboard(ws,item,root,runningVersion,
+        previous,snapshots,verify,progress,result,published,error);
+    if(installed==ZipRejected)return ManagedRejected;
+    if(installed==ZipInstallFailed)return ManagedInstallFailed;
+    if(installed==ZipInstalledUnregistered)return ManagedUnregistered;
+    if(!activateRegisteredUpdate(personal,journal,published,item.version,flush,verify)){
+        error="Atualizacao registrada, mas nao ativada.";return ManagedNotActivated;
+    }
+    return ManagedStaged;
 }
 }
