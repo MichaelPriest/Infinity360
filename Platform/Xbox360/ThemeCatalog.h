@@ -17,6 +17,12 @@ public:
         for(const auto& e:entries_)if(e.manifest.id==id)return &e;
         return nullptr;
     }
+    bool Resolve(const std::string& id,ResolveBase builtin,unsigned& renderer)const{
+        if(builtin&&builtin(id,renderer))return true;
+        const Entry* entry=Find(id);
+        if(!entry)return false;
+        renderer=entry->renderer;return true;
+    }
     bool Load(const std::string& path,ResolveBase resolve){
         Manifest m;return Manifest::Load(path,m)&&Add(m,resolve);
     }
