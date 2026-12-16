@@ -1,0 +1,27 @@
+#pragma once
+#include "UpdatePackageStorage.h"
+#include <vector>
+namespace infinity {
+// The trusted installer supplies a bounded list of published snapshots.
+// Reject conflicting mappings rather than guessing which package to launch.
+inline bool selectCompatibleSnapshot(const std::vector<std::string>& paths,
+    const BootRecovery& state,UpdatePackageRegistry& out){
+    if(!validBootRecord(state)||paths.empty()||paths.size()>64)return false;
+    UpdatePackageRegistry merged;
+    bool found=false;
+    for(size_t i=0;i<paths.size();++i){
+        UpdatePackageRegistry candidate;
+        if(!readPackageSnapshot(paths[i],candidate))continue;
+        if(!candidate.count(state.stable)||
+           (!state.candidate.empty()&&!candidate.count(state.candidate)))continue;
+        for(UpdatePackageRegistry::const_iterator p=candidate.begin();p!=candidate.end();++p){
+            UpdatePackageRegistry::const_iterator old=merged.find(p->first);
+            if(old!=merged.end()&&old->second!=p->second)return false;
+            merged[p->first]=p->second;
+        }
+        found=true;
+    }
+    if(!found||encodePackageRegistry(merged).empty())return false;
+    out.swap(merged);return true;
+}
+}
