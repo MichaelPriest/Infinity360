@@ -6131,7 +6131,16 @@ void ConsoleHome::PressAppearance(Key key){
         notice_.clear();
         auto cycle=[&](unsigned& value,unsigned count){value=(value+(key==Left?count-1:1))%count;};
         switch(id){
-            case StTheme:cycle(themeDraft_,HomeCanvas::ThemeCount);break;
+            case StTheme:
+                cycle(themeDraft_,HomeCanvas::ThemeCount);
+                if(themeDraft_==HomeCanvas::DefinitiveTheme){
+                    layoutDraft_=DashboardLayout::TopIcons;
+                    appearanceDraft_.background=AppearanceSettings::Gradient;
+                    appearanceDraft_.animations=1;
+                    gridDraft_=0;
+                    notice_="Definitive: layout integrado aplicado. Y salva; BACK previa.";
+                }
+                break;
             case StBackground:cycle(appearanceDraft_.background,AppearanceSettings::BackgroundCount);break;
             case StDim:cycle(appearanceDraft_.dim,AppearanceSettings::DimCount);break;
             case StLayout:cycle(layoutDraft_,DashboardLayout::Count);break;
