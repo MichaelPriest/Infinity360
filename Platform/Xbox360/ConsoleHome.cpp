@@ -6565,6 +6565,7 @@ void ConsoleHome::DrawDownload(HomeCanvas& c,const DownloadView& v,const StoreIt
     InfinityButtons::Strip(c,45,674,v.tab?"X Biblioteca | Y Fila | LB/RB Página | B Pausar":"X Biblioteca | Y Fila | B Pausar",19,White,1190);
 }
 void ConsoleHome::DrawGameGrid(HomeCanvas& c)const{
+    const bool definitive=theme_==7;
     const int count=static_cast<int>(Count());
     const int first=row_/GameGrid::Page*GameGrid::Page;
     const bool rail=section_==Library&&layout_!=0;
@@ -6595,7 +6596,7 @@ void ConsoleHome::DrawGameGrid(HomeCanvas& c)const{
             const auto& game=*visible_[index];const int slot=index-first;
             const int x=(rail?307:45)+slot%GameGrid::Columns*stepX,y=top+slot/GameGrid::Columns*stepY;
             const bool active=index==row_&&!gridFilter_;
-            panel(c,x,y,cw,ch,Panel,active);
+            if(definitive)c.SeriesTile(x,y,cw,ch,false,235);else panel(c,x,y,cw,ch,Panel,active);
             const auto cover=ArtPath(game,true),back=ArtPath(game,false);
             bool art=false;
             if(appearance_.ShowCover()&&!cover.empty())art=c.LocalArt(cover,true,x+2,y+2,cw-4,ch-4,!rail,9);
@@ -6605,12 +6606,13 @@ void ConsoleHome::DrawGameGrid(HomeCanvas& c)const{
             }
             if(art){for(int dy=0;dy<45;++dy)c.Translucent(x+5,y+ch-50+dy,cw-10,1,0xff090f0bu,unsigned(90+dy*3));}
             else{InfinityIcons::Draw(c,1,x+(cw-48)/2,y+46,48,Muted);c.CenterText(x+4,y+100,cw-8,"Sem capa",14,Muted);}
+            if(definitive)c.Translucent(x+5,y+ch-54,cw-10,49,0xff101513u,220,5);
             if(Starred(game))InfinityIcons::Draw(c,21,x+9,y+9,19,Lime);
             if(contains(pinned_,game.executable))c.TextFit(x+cw-62,y+7,c.Tr("FIXADO"),12,Lime,54);
             const auto* subtitle=LuaSubtitleAt(index);
             c.TextFit(x+10,y+ch-(subtitle?48:32),game.name,17,White,cw-20);
             if(subtitle)c.TextFit(x+10,y+ch-25,*subtitle,14,Muted,cw-20);
-            if(active)c.SeriesFocus(x,y,cw,ch);
+            if(active){c.SeriesFocus(x,y,cw,ch);if(definitive)c.Box(x+12,y+ch-5,cw-24,3,Lime,1);}
         }
         if(rail&&count-first<=GameGrid::Columns&&row_>=0&&row_<count&&!gridFilter_){
             const auto& game=*visible_[row_];
@@ -6710,13 +6712,14 @@ void ConsoleHome::DrawStoreSearch(HomeCanvas& c)const{
     InfinityButtons::Strip(c,45,600,"A Letra | X Apagar | LB Limpar | Y Buscar | B Cancelar",18,Lime,1180);
 }
 void ConsoleHome::DrawModernStore(HomeCanvas& c)const{
+    const bool definitive=theme_==7;
     InfinityIcons::Draw(c,4,46,91,32,White);c.TextFit(91,78,"INFINITY Store",40,White,1128);
     c.TextFit(48,133,StoreSourceLabel()+" | "+StoreStorage::Label(store_.Storage())+" | "+number(storeVisible_.size())+" itens"+(storeDownloadableOnly_?" | Downloads":"")+(storeSearchTerm_.empty()?"":" | Busca: "+storeSearchTerm_),20,Muted,1175);
     const char* tabs[]={"Todos","Jogos","XBLA","Homebrew","Apps","Emuladores","DLC","PT-BR"};
     if(!storeDetails_){
         c.GroupGlass(45,171,250,417);
         for(int i=0;i<8;++i){
-            const int y=181+i*50;panel(c,53,y,234,44,Panel,i==storeTab_);
+            const int y=181+i*50;if(definitive)c.SeriesTile(53,y,234,44,i==storeTab_,230);else panel(c,53,y,234,44,Panel,i==storeTab_);
             const int icons[]={2,1,35,42,2,1,37,45};InfinityIcons::Draw(c,icons[i],64,y+10,23,i==storeTab_?Lime:White);
             c.TextFit(100,y+10,c.Tr(tabs[i]),19,White,176);
         }
@@ -6740,14 +6743,14 @@ void ConsoleHome::DrawModernStore(HomeCanvas& c)const{
         const int first=storeRow_/5*5;
         for(int i=first;i<std::min(first+5,static_cast<int>(storeVisible_.size()));++i){
             const auto& p=store_.Items()[storeVisible_[i]];const int y=181+(i-first)*81;
-            panel(c,310,y,425,74,Panel,i==storeRow_);
+            if(definitive)c.SeriesTile(310,y,425,74,i==storeRow_,230);else panel(c,310,y,425,74,Panel,i==storeRow_);
             InfinityIcons::Draw(c,4,321,y+19,29,i==storeRow_?Lime:Muted);
             c.TextFit(363,y+9,p.name,22,White,359);
             c.TextFit(363,y+41,p.version+" | "+StorageInfo::FormatBytes(p.bytes),16,Muted,359);
         }
     }
     const int x=storeDetails_?45:750,w=storeDetails_?1190:485;
-    panel(c,x,171,w,401,Panel,false);
+    if(definitive)c.SeriesTile(x,171,w,401,false,240);else panel(c,x,171,w,401,Panel,false);
     c.SeriesTile(x+10,238,w-20,58,false,190);
     c.TextFit(x+18,187,storeDetails_?"Detalhes do produto":"Item selecionado",23,White,w-36);
     InfinityIcons::Draw(c,4,x+22,254,24,White);c.TextFit(x+58,249,item.name,26,White,w-78);
