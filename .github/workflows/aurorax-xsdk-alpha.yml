@@ -90,7 +90,7 @@ jobs:
             -DINFINITY_EXPERIMENTAL_SMC_READ=${{ inputs.smc_read && 'ON' || 'OFF' }} \
             -DINFINITY_EXPERIMENTAL_POWER=${{ inputs.power_control && 'ON' || 'OFF' }} \
             -DCMAKE_BUILD_TYPE=Release
-          cmake --build IPTV/Cloud360/native/build --parallel 2 --target aurorax_alpha cloud360_probe infinity_core_probe infinity_canvas_probe infinity_menu_preview infinity_launch_target
+          cmake --build IPTV/Cloud360/native/build --parallel 2 --target aurorax_alpha cloud360_probe infinity_core_probe infinity_canvas_probe infinity_menu_preview infinity_launch_target infinity_recovery_launcher
       - name: Generate local MPEG-PS playback fixture
         run: |
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=320x240:rate=25 -f lavfi -i sine=frequency=440:sample_rate=44100 -t 5 -c:v mpeg1video -pix_fmt yuv420p -b:v 500k -c:a mp2 -b:a 128k -f mpeg "$RUNNER_TEMP/infinity-test.mpg"
@@ -105,6 +105,7 @@ jobs:
           base = Path("IPTV/Cloud360/native/build")
           outputs = {
               "default.xex": base / "infinity_menu_preview.xex",
+              "RecoveryExperimental/default.xex": base / "infinity_recovery_launcher.xex",
               "aurorax_alpha_probe.xex": base / "aurorax_alpha.xex",
               "aurorax_gpu_probe.xex": base / "cloud360_probe.xex",
               "infinity_core_probe.xex": base / "infinity_core_probe.xex",
@@ -128,6 +129,8 @@ jobs:
           )
           with ZipFile(dest, "w", ZIP_DEFLATED) as archive:
               archive.write(outputs["default.xex"], "default.xex")
+              archive.write(outputs["RecoveryExperimental/default.xex"], "RecoveryExperimental/default.xex")
+              archive.write("Platform/Xbox360/docs/BOOT-LAUNCHER.md", "RecoveryExperimental/README.md")
               archive.write("Platform/Xbox360/ReleaseDefaults/playlist.m3u", "playlist.m3u")
               archive.write("Platform/Xbox360/Assets/home.tga", "home.tga")
               home = Path(os.environ["HOME"])
