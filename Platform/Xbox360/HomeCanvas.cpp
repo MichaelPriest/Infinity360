@@ -476,6 +476,17 @@ void HomeCanvas::Footer(){GlassBand(663,57,120);Translucent(28,663,1224,1,0xff70
 void HomeCanvas::NoticeSurface(int x,int y,int w,int h){Translucent(x,y,w,h,0xff102923u,std::max(128u,appearance_.Opacity(242)),6);GlassOutline(x,y,w,h,0xff709b82u,100,6);}
 void HomeCanvas::SeriesBackground(){
     if(appearance_.background!=AppearanceSettings::Gradient)return;
+    if(theme_==7){
+        // Definitive: restrained emerald ambient light over charcoal.
+        for(int y=0;y<Height;++y){
+            const unsigned vertical=unsigned(Height-y)*24/Height;
+            for(int x=0;x<Width;++x){
+                const unsigned glow=vertical*unsigned(x)/Width*unsigned(x)/Width;
+                frame_[y*Width+x]=0xff000000u|((11+glow/3)<<16)|((17+glow)<<8)|(19+glow/2);
+            }
+        }
+        return;
+    }
     // Dark theme-tinted background with off-center ribbons; no neutral grey veil.
     for(int y=0;y<Height;++y)for(int x=0;x<Width;++x){
         const int waveBottom=760-x*3/11+(x-690)*(x-690)/7800;
@@ -511,6 +522,12 @@ void HomeCanvas::SeriesFocus(int x,int y,int w,int h){
 }
 void HomeCanvas::SeriesTile(int x,int y,int w,int h,bool focused,unsigned opacity){
     if(w<12||h<12)return;
+    if(theme_==7){
+        Translucent(x+1,y+1,w-2,h-2,0xff202b2cu,std::max(150u,appearance_.Opacity(opacity)),12);
+        GlassOutline(x,y,w,h,0xff748484u,focused?105:45,12);
+        if(focused)SeriesFocus(x,y,w,h);
+        return;
+    }
     // One tinted glass fill. A perimeter-only highlight replaces stacked grey fills.
     Translucent(x+1,y+1,w-2,h-2,0xff081b13u,appearance_.Opacity(opacity),10);
     GlassOutline(x,y,w,h,0xff709b82u,focused?105:72,11);
