@@ -176,3 +176,7 @@ add_test(NAME tv_preferences COMMAND tv_preferences_tests)
 add_executable(tv_remote_tests Tests/TvRemoteTests.cpp)
 target_include_directories(tv_remote_tests PRIVATE Platform/Xbox360)
 add_test(NAME tv_remote COMMAND tv_remote_tests)
+
+add_executable(boot_recovery_tests Tests/BootRecoveryTests.cpp)
+target_include_directories(boot_recovery_tests PRIVATE Platform/Xbox360)
+add_test(NAME boot_recovery COMMAND boot_recovery_tests)
