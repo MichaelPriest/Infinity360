@@ -5,6 +5,7 @@
 #include "UpdateCoordinator.h"
 #include "BootPlatformAdapter.h"
 #include "UpdateActivation.h"
+#include "UpdatePersistentPaths.h"
 namespace infinity {
 enum ZipRegistrationResult { ZipRejected, ZipInstallFailed, ZipInstalledUnregistered, ZipRegistered };
 // Explicit opt-in entry point. Does not change autoboot or activate a candidate.
@@ -57,6 +58,10 @@ inline ManagedUpdateResult installPublishAndStageDashboard(
     const std::string& runningVersion,BootFlush flush,BootVerifyExecutable verify,
     const std::function<bool(unsigned long long,unsigned long long)>& progress,
     std::string& error){
+    UpdatePersistentPaths paths;
+    if(!managedUpdatePaths(item.storage,paths)||journal!=paths.journal||snapshots!=paths.snapshots){
+        error="Atualizacao gerenciada requer volume persistente configurado.";return ManagedRejected;
+    }
     BootJournalEntry entry;
     UpdatePackageRegistry previous,result;
     if(!flush||!verify||loadBootStorage(journal,entry)<0||
