@@ -62,6 +62,9 @@ inline ManagedUpdateResult installPublishAndStageDashboard(
     if(!managedUpdatePaths(item.storage,paths)||journal!=paths.journal||snapshots!=paths.snapshots){
         error="Atualizacao gerenciada requer volume persistente configurado.";return ManagedRejected;
     }
+    if(!progress||item.category!="dashboard"||!newerVersion(item.version,runningVersion)||!validDashboardPackageId(item.id)){
+        error="Pacote de atualizacao invalido.";return ManagedRejected;
+    }
     if(!provisionUpdateStorage(ws,item.storage,paths)){
         error="Nao foi possivel preparar diretorios de recuperacao.";return ManagedRejected;
     }
