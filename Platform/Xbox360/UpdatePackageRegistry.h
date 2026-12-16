@@ -3,13 +3,25 @@
 #include "BootRecovery.h"
 #include <map>
 #include <sstream>
+#include <stdint.h>
 namespace infinity {
 typedef std::map<std::string,std::string> UpdatePackageRegistry;
+inline std::string packageRegistryChecksum(const std::string& bytes){
+    uint32_t hash=2166136261u;
+    for(size_t i=0;i<bytes.size();++i){hash^=static_cast<unsigned char>(bytes[i]);hash*=16777619u;}
+    const char* hex="0123456789abcdef";
+    std::string result(8,'0');
+    for(int i=7;i>=0;--i){result[i]=hex[hash&15u];hash>>=4;}
+    return result;
+}
 inline bool decodePackageRegistry(const std::string& bytes,UpdatePackageRegistry& out){
     if(bytes.size()>8192)return false;
-    std::istringstream input(bytes);
+    if(bytes.size()<10||bytes[8]!='\n')return false;
+    const std::string payload=bytes.substr(9);
+    if(bytes.substr(0,8)!=packageRegistryChecksum(payload))return false;
+    std::istringstream input(payload);
     std::string line;
-    if(!std::getline(input,line)||line!="INFINITY-PACKAGES-2")return false;
+    if(!std::getline(input,line)||line!="INFINITY-PACKAGES-3")return false;
     UpdatePackageRegistry result;
     bool complete=false;
     while(std::getline(input,line)){
@@ -26,10 +38,11 @@ inline bool decodePackageRegistry(const std::string& bytes,UpdatePackageRegistry
     out.swap(result);return true;
 }
 inline std::string encodePackageRegistry(const UpdatePackageRegistry& registry){
-    std::string bytes="INFINITY-PACKAGES-2\n";
+    std::string bytes="INFINITY-PACKAGES-3\n";
     for(UpdatePackageRegistry::const_iterator i=registry.begin();i!=registry.end();++i)
         bytes+=i->first+"\t"+i->second+"\n";
     bytes+="END-PACKAGES\n";
+    bytes=packageRegistryChecksum(bytes)+"\n"+bytes;
     UpdatePackageRegistry check;
     return decodePackageRegistry(bytes,check)&&check==registry?bytes:std::string();
 }
