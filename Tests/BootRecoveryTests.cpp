@@ -1,4 +1,4 @@
-#include "BootRecoveryRecord.h"
+#include "BootRecoveryJournal.h"
 #include <cstdlib>
 using namespace infinity;
 static void check(bool ok) { if (!ok) std::abort(); }
@@ -35,5 +35,20 @@ int main() {
     check(!decodeBootRecord("INFINITY-BOOT-1\n0.3.96\n\n1\n", restarted));
     check(!decodeBootRecord(record.substr(0, record.size()-1), restarted));
     check(restarted.stable == "0.3.96" && !restarted.pending);
+    BootJournalEntry a, newer, selected;
+    a.generation = 1;
+    a.state.stable = "0.3.96";
+    newer = a;
+    newer.generation = 2;
+    check(newer.state.stage("0.3.97"));
+    check(newer.state.begin() == BootCandidate);
+    const std::string first = encodeBootJournal(a);
+    const std::string second = encodeBootJournal(newer);
+    check(selectBootJournal(first, second, selected) == 1);
+    check(selected.state.pending);
+    check(selectBootJournal(first, second.substr(0,second.size()-1), selected) == 0);
+    check(selectBootJournal("bad", "bad", selected) == -1);
+    newer.generation = 1;
+    check(selectBootJournal(first, encodeBootJournal(newer), selected) == -1);
     return 0;
 }
