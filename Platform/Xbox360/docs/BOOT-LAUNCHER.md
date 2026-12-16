@@ -35,3 +35,7 @@ launch, corrupted journals and configuration migration on real hardware.
  
 Status: portable orchestration only. Native XSDK callbacks, launcher build target,
 physical durability validation and recovery UI remain pending.
+
+## Experimental XSDK target
+
+Build explicitly with `cmake --build IPTV/Cloud360/native/build --target infinity_recovery_launcher` after configuring the XSDK toolchain. Keep this executable in a separate directory; do not replace the installed dashboard or configure autoboot. The launcher reads `game:/recovery-volume.txt`, containing exactly one of hdd, usb0, usb1, usb2 followed by LF. A trusted installer must provision a verified stable package and journal before use. The launcher does not initialize missing journals. Its XEX2 magic check is structural only, not signature verification. The fsync adapter and launch transition require physical console validation. A returned launch call is treated as failure. No GPU is initialized. Do not enable automatic startup until provisioning, candidate confirmation and power-loss recovery have been tested.
