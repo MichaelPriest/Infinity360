@@ -70,7 +70,7 @@ bool HomeCanvas::LoadArt(const char* path) {
     return ok;
 }
 const char* HomeCanvas::ThemeName(unsigned theme){
-    static const char* names[]={"Verde Infinity","Azul","Ambar","Violeta","Vermelho","Ciano","Grafite"};
+    static const char* names[]={"Verde Infinity","Azul","Ambar","Violeta","Vermelho","Ciano","Grafite","Infinity Definitive"};
     return names[theme<ThemeCount?theme:0];
 }
 unsigned HomeCanvas::ThemeColor(unsigned color) const {
@@ -80,8 +80,8 @@ unsigned HomeCanvas::ThemeColor(unsigned color) const {
     if(g<=r||g<=b)return color;
     // Distinct high-contrast focus on every palette; muted green surfaces retain luminance mapping.
     if(g>=210&&g-b>=140&&g-r>=40){
-        static const unsigned accents[]={0xffa8ff00u,0xff49cfff,0xffffc54du,0xffd090ffu,0xffff7676u,0xff53f6e5u,0xffe1e7e5u};
-        return accents[theme_];
+        static const unsigned accents[]={0xffa8ff00u,0xff49cfff,0xffffc54du,0xffd090ffu,0xffff7676u,0xff53f6e5u,0xffe1e7e5u,0xffa0f16bu};
+        return (color&0xff000000u)|(accents[theme_]&0x00ffffffu);
     }
     if(theme_==1){const unsigned low=std::min(r,b),delta=g-low;return (color&0xff000000u)|(low<<16)|((low+delta/2)<<8)|g;}
     if(theme_==2)return (color&0xff000000u)|(g<<16)|(r<<8)|b;
@@ -94,6 +94,7 @@ unsigned HomeCanvas::ThemeColor(unsigned color) const {
         case 4:return rgb(g,low+delta/5,low+delta/4);
         case 5:return rgb(low,g,g);
         case 6:{const unsigned gray=(g+low)/2;return rgb(gray,gray,gray);}
+        case 7:{const unsigned base=(r+g+b)/3;return rgb(base*4/5,base+ (255-base)*delta/510,base*9/10); }
         default:return color;
     }
 }
