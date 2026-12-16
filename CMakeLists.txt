@@ -192,3 +192,7 @@ add_test(NAME boot_manager COMMAND boot_manager_tests)
 add_executable(boot_platform_adapter_tests Tests/BootPlatformAdapterTests.cpp)
 target_include_directories(boot_platform_adapter_tests PRIVATE Platform/Xbox360)
 add_test(NAME boot_platform_adapter COMMAND boot_platform_adapter_tests)
+
+add_executable(update_coordinator_tests Tests/UpdateCoordinatorTests.cpp)
+target_include_directories(update_coordinator_tests PRIVATE Platform/Xbox360)
+add_test(NAME update_coordinator COMMAND update_coordinator_tests)
