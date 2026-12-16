@@ -3,6 +3,7 @@
 #include "StoreStorage.h"
 #include "UpdateInstalledPackage.h"
 #include "UpdateCoordinator.h"
+#include "BootPlatformAdapter.h"
 namespace infinity {
 enum ZipRegistrationResult { ZipRejected, ZipInstallFailed, ZipInstalledUnregistered, ZipRegistered };
 // Explicit opt-in entry point. Does not change autoboot or activate a candidate.
