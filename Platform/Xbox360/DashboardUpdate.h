@@ -1,5 +1,6 @@
 #pragma once
 #include "StoreCatalog.h"
+#include "BootRecovery.h"
 #include "FileWorkspace.h"
 #include <fstream>
 #include <sstream>
@@ -15,7 +16,7 @@ inline bool Parse(const std::string& data,StoreItem& out){
     if(line.empty()||line.back()=='\t')return false;
     std::istringstream fields(line);std::string id,version,bytes,digest;
     if(!std::getline(fields,id,'\t')||!std::getline(fields,version,'\t')||!std::getline(fields,bytes,'\t')||!std::getline(fields,digest,'\t')||std::getline(fields,extra,'\t'))return false;
-    if(!ValidId(id)||version.empty()||version.size()>16||version.find_first_not_of("0123456789.")!=std::string::npos||
+    if(!ValidId(id)||version.size()>16||!infinity::BootRecovery::validVersion(version)||
        bytes.empty()||bytes.size()>9||bytes.find_first_not_of("0123456789")!=std::string::npos||
        digest.size()!=64||digest.find_first_not_of("0123456789abcdef")!=std::string::npos)return false;
     unsigned long long size=0;for(char c:bytes)size=size*10+c-'0';
