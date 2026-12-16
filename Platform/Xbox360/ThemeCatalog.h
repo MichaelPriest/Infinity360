@@ -20,6 +20,22 @@ public:
     bool Load(const std::string& path,ResolveBase resolve){
         Manifest m;return Manifest::Load(path,m)&&Add(m,resolve);
     }
+    // Index entries are package directory IDs, never arbitrary paths.
+    unsigned LoadIndex(const std::string& root,const std::string& index,ResolveBase resolve){
+        if(index.size()>8192||root.empty())return 0;
+        unsigned loaded=0;
+        size_t pos=0;
+        while(pos<index.size()&&entries_.size()<MaxPackages){
+            size_t end=index.find('\n',pos);
+            if(end==std::string::npos)end=index.size();
+            std::string id=index.substr(pos,end-pos);pos=end+1;
+            if(!id.empty()&&id.back()=='\r')id.pop_back();
+            if(!Manifest::ValidId(id)||Find(id))continue;
+            Manifest m;
+            if(Manifest::Load(root+"/"+id+"/theme.ini",m)&&m.id==id&&Add(m,resolve))++loaded;
+        }
+        return loaded;
+    }
     const std::vector<Entry>& Entries()const{return entries_;}
 private:
     std::vector<Entry> entries_;
