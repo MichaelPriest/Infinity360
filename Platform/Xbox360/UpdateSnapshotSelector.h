@@ -1,5 +1,6 @@
 #pragma once
 #include "UpdatePackageStorage.h"
+#include "BootRecoveryRecord.h"
 #include <vector>
 namespace infinity {
 // The trusted installer supplies a bounded list of published snapshots.
