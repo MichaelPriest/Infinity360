@@ -212,3 +212,7 @@ add_test(NAME update_package_storage COMMAND update_package_storage_tests)
 add_executable(update_persistent_paths_tests Tests/UpdatePersistentPathsTests.cpp)
 target_include_directories(update_persistent_paths_tests PRIVATE Platform/Xbox360)
 add_test(NAME update_persistent_paths_tests COMMAND update_persistent_paths_tests)
+
+add_executable(boot_health_tests Tests/BootHealthTests.cpp)
+target_include_directories(boot_health_tests PRIVATE Platform/Xbox360)
+add_test(NAME boot_health_tests COMMAND boot_health_tests)
