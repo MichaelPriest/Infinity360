@@ -11,6 +11,7 @@
 #include "MenuNavigation.h"
 #include "XboxHttpStream.h"
 #include "StorePackage.h"
+#include "StoreZipInstaller.h"
 
 namespace {
 template<class T> void drop(T*& object) { if(object) object->Release(); object=0; }
@@ -336,6 +337,32 @@ int main() {
                 menu.StopFtp();bool success=false;
                 const std::string result=DownloadNative(download,canvas,video,success);
                 menu.NativeStoreResult(result,success);
+                previous=buttons();navigation.Suppress();minute=-1;
+            }
+            StoreItem update;
+            if(menu.TakeDashboardUpdate(update)) {
+                menu.StopFtp();
+                const std::string root="game:\\";
+                FileWorkspace workspace(root);
+                std::string error;
+                DWORD redraw=0;
+                const bool success=StoreInstallPackage(workspace,update,root,
+                    [&](unsigned long long done,unsigned long long total){
+                        if(stopMovie())return false;
+                        const DWORD now=GetTickCount();
+                        if(!redraw||now-redraw>=250){
+                            redraw=now;canvas.Background();
+                            canvas.Text(48,100,"INFINITY 360 | Atualizacao",36,0xfff2f7f3u,1180);
+                            canvas.Text(48,210,update.version,28,0xfff2f7f3u,1180);
+                            canvas.Box(48,370,1180,22,0xff28413au,5);
+                            const int width=total?static_cast<int>(1180.0*(done>total?total:done)/total):0;
+                            canvas.Box(48,370,width,22,0xff9dec31u,5);
+                            canvas.Text(48,560,"B Cancelar | Versao atual preservada",23,0xff9dec31u,1180);
+                            if(!video.Show(canvas))return false;
+                        }
+                        return true;
+                    },error);
+                menu.DashboardUpdateResult(success?"Pacote instalado. Inicializacao gerenciada ainda nao habilitada.":error,success);
                 previous=buttons();navigation.Suppress();minute=-1;
             }
             const std::string movie=menu.TakeMovie();
