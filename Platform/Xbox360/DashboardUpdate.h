@@ -1,12 +1,13 @@
 #pragma once
 #include "StoreCatalog.h"
 #include "BootRecovery.h"
+#include "UpdateInstallPath.h"
 #include "FileWorkspace.h"
 #include <fstream>
 #include <sstream>
 namespace DashboardUpdate {
 inline bool ValidId(const std::string& id){
-    return id.size()==21&&id.compare(0,9,"infinity-")==0&&id.substr(9).find_first_not_of("0123456789abcdef")==std::string::npos;
+    return infinity::validDashboardPackageId(id);
 }
 inline bool Parse(const std::string& data,StoreItem& out){
     out={};if(data.empty()||data.size()>256||data.find('\0')!=std::string::npos)return false;
