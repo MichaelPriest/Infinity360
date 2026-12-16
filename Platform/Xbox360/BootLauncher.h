@@ -2,6 +2,7 @@
 #include "BootPlatformAdapter.h"
 #include "UpdatePackageStorage.h"
 #include "UpdateSnapshotSelector.h"
+#include "UpdatePersistentPaths.h"
 namespace infinity {
 // Provision only from a trusted installer after the stable package has
 // been verified. Never infer the stable version from directory names.
@@ -58,5 +59,23 @@ inline BootResult launchDiscoveredDashboard(const std::string& personal,
         return BootNoValidExecutable;
     BootPlatformAdapter platform(personal,journal,registry,flush,verify,execute);
     return platform.start();
+}
+inline bool confirmDiscoveredDashboard(const std::string& storage,
+    const std::string& runningVersion,BootFlush flush,BootVerifyExecutable verify){
+    UpdatePersistentPaths paths;
+    BootJournalEntry entry;
+    UpdatePackageRegistry registry;
+    if(!flush||!verify||!managedUpdatePaths(storage,paths)||
+       loadBootStorage(paths.journal,entry)<0||
+       !entry.state.pending||entry.state.candidate!=runningVersion||
+       !discoverCompatibleSnapshot(paths.snapshots,entry.state,registry))return false;
+    BootPlatformAdapter platform(paths.personal,paths.journal,registry,flush,verify,0);
+    return confirmBootManager(entry.state,runningVersion,platform);
+}
+inline BootResult launchPersistentDashboard(const std::string& storage,
+    BootFlush flush,BootVerifyExecutable verify,BootLaunchExecutable execute){
+    UpdatePersistentPaths paths;
+    if(!managedUpdatePaths(storage,paths))return BootNoValidExecutable;
+    return launchDiscoveredDashboard(paths.personal,paths.journal,paths.snapshots,flush,verify,execute);
 }
 }
