@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 #include <map>
+#include <fstream>
 namespace InfinityThemes {
 struct Manifest {
     std::string id,name,base;
@@ -8,6 +9,14 @@ struct Manifest {
         if(s.empty()||s.size()>64||s[0]=='.'||s.back()=='.'||s.find("..")!=std::string::npos)return false;
         for(char c:s)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='.'||c=='-'))return false;
         return true;
+    }
+    static bool Load(const std::string& path,Manifest& output){
+        std::ifstream in(path.c_str(),std::ios::binary);
+        if(!in)return false;
+        char buffer[4097];in.read(buffer,sizeof(buffer));
+        const std::streamsize n=in.gcount();
+        if(in.bad()||n<=0||n>4096)return false;
+        return Parse(std::string(buffer,static_cast<size_t>(n)),output);
     }
     static bool Parse(const std::string& input,Manifest& output){
         if(input.empty()||input.size()>4096)return false;
