@@ -22,6 +22,14 @@ public:
     const char* Tr(const char* key)const{return UiLanguage::Translate(language_,key);}
     unsigned Language()const{return language_;}
     static const char* ThemeName(unsigned theme);
+    static const char* ThemeId(unsigned theme){
+        static const char* ids[]={"infinity.green","infinity.blue","infinity.amber","infinity.violet","infinity.red","infinity.cyan","infinity.graphite","infinity.definitive"};
+        return ids[theme<ThemeCount?theme:0];
+    }
+    static bool ThemeFromId(const std::string& id,unsigned& theme){
+        for(unsigned i=0;i<ThemeCount;++i)if(id==ThemeId(i)){theme=i;return true;}
+        return false;
+    }
     void VideoRgb(const unsigned char* pixels,unsigned width,unsigned height,double pixelAspect=1.0);
     void CaptureBottom(unsigned rows,std::vector<unsigned>& pixels)const;
     bool RestoreBottom(unsigned rows,const std::vector<unsigned>& pixels);
