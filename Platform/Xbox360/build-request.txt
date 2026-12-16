@@ -1,4 +1,4 @@
 INFINITY 360 — development validation
 Requested: 2026-12-16
-Baseline: 2fd152031baae21261a20dbdfca1de0d2df8275b
-Retry unified XSDK FFmpeg build after removing unused cmath header. Artifacts only; do not publish or modify main.
+Baseline: b22b1967b60aae06e131ea85c8554150bbe4d63c
+Validate weather numeric compatibility and unified XSDK FFmpeg distribution. Artifacts only; do not publish or modify main.
