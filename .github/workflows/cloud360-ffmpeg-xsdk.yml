@@ -38,6 +38,10 @@ jobs:
         run: |
           git clone https://github.com/xenosworks/xsdk.git "$HOME/xsdk"
           git -C "$HOME/xsdk" checkout 74dfcca8d21c5fe83b59079ef0e032e62994c1a2
+      - name: Check recovery launcher against the pinned SDK before FFmpeg
+        if: github.ref != 'refs/heads/main'
+        run: |
+          g++ -std=c++17 -Wall -Wextra -fsyntax-only -IPlatform/Xbox360 -idirafter "$HOME/xsdk/include" IPTV/Cloud360/native/infinity_recovery_launcher.cpp
       - name: Validate controller ABI and prepare SDK imports
         run: |
           g++ -std=c++17 -I"$HOME/xsdk/include" Tests/XsdkPadTests.cpp -o "$RUNNER_TEMP/test-pad"

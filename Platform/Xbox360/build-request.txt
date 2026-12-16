@@ -1,4 +1,4 @@
 INFINITY 360 development validation
 Requested: 2026-12-16
-Baseline: 4f28af8953928313eed78b4310993f13e5d8e85b
-Validate Definitive theme renderer, theme manifests and unified XSDK FFmpeg distribution. Artifacts only; do not publish or modify main.
+Baseline: 025593d3c724497b3baa91554187f3a687496685
+Rebuild unified XSDK FFmpeg distribution after fixing the recovery launcher XSDK API include; run early recovery syntax check and package the isolated recovery XEX. Artifacts only; do not publish or modify main.

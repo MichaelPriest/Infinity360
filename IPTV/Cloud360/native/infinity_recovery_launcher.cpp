@@ -1,5 +1,5 @@
 #include "BootLauncher.h"
-#include "xsdk/kernel.h"
+#include "xsdk/xam.h"
 #include "xsdk/log.h"
 #include <unistd.h>
 #include <sys/stat.h>
