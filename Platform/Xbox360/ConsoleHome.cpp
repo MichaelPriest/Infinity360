@@ -193,6 +193,8 @@ ConsoleHome::ConsoleHome(const std::string& dataDir,const std::vector<std::strin
       contentInfo_(),artDirty_(true),artEditing_(false),artEditRow_(0),trainerConfirm_(false),section_(Library),page_(Home) {initialLayout_=initialLayout<DashboardLayout::Count?initialLayout:DashboardLayout::TopIcons;layout_=layoutDraft_=initialLayout_;}
 
 void ConsoleHome::Load() {
+    installedThemes_=InfinityThemes::Catalog();
+    installedThemes_.LoadInstalled(dir_+"Themes",&HomeCanvas::ThemeFromId);
     automaticSensors_=ThermalTelemetry::Supported()&&TvPreferences::Read(dir_+"enable-auto-sensors.txt")=="ENABLE-AUTO-SENSORS";
     contextOpen_=false;contextActions_.clear();contextRow_=0;
     libraryPathsPage_=false;libraryPicker_=false;libraryRemoveConfirm_=false;libraryRescanNeeded_=false;
@@ -6450,6 +6452,7 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
         }
         for(int i=0;i<6;++i)c.SeriesTile(932+i*46,459,42,32,i==0);
         if(selected.id==StTheme){
+            c.TextFit(935,310,"Pacotes locais: "+number(static_cast<unsigned>(installedThemes_.Entries().size())),14,Muted,280);
             const unsigned count=HomeCanvas::ThemeCount;
             const unsigned colors[]={0xff35cb68u,0xff50a9ffu,0xfff2ba50u,0xffb98affu,0xffed6464u,0xff52dce1u,0xffb9c2c9u,0xffa0f16bu};
             for(unsigned i=0;i<count&&i<8;++i){
