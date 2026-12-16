@@ -226,7 +226,7 @@ if(UNIX)
 endif()
 
 if(UNIX)
-  foreach(test_name IN ITEMS BootProvisioning BootDiscoveredRecovery UpdateConsent UpdateDashboardProfile UpdateSnapshotPublisher)
+  foreach(test_name IN ITEMS BootProvisioning BootDiscoveredRecovery UpdateConsent UpdateRelease UpdateDashboardProfile UpdateSnapshotPublisher)
     add_executable(${test_name}_tests Tests/${test_name}Tests.cpp)
     target_include_directories(${test_name}_tests PRIVATE Platform/Xbox360)
     add_test(NAME ${test_name}_tests COMMAND ${test_name}_tests)

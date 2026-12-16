@@ -2,7 +2,7 @@
 
 ![INFINITY 360](Platform/Xbox360/Assets/infinity-header.png)
 
-**Dashboard open-source para Xbox 360 · V0.3.98 Alpha (código-fonte)**
+**Dashboard open-source para Xbox 360 · V0.3.99 Alpha (código-fonte)**
 
 **Controle** — L3 abre o Guide e BACK mostra as opções da tela. A seleciona e B fecha. L3+R3 captura a tela no XSDK. Para assumir a navegação com outro controle, solte o anterior e use o direcional, o analógico esquerdo ou L3 no novo controle. A troca cancela confirmações pendentes. No IPTV, L3 abre o Guide de consulta e START abre a lista de canais quando disponível ou alterna os controles da reprodução.
 
@@ -54,6 +54,7 @@ Implementação no código não equivale a homologação física.
 O ZIP `Infinity360-<versão>-Xbox360.zip` é o pacote de instalação unificado com FFmpeg. O ZIP complementar `candidate` contém fontes LGPL, objetos para relink e diagnósticos; não é necessário copiá-lo ao console.
 
 - **Xbox 360:** [instalação e requisitos](Platform/Xbox360/README.md), [guia Alpha XSDK](IPTV/Cloud360/native/AURORAX-ALPHA-XSDK.md) e [Releases](https://github.com/MichaelPriest/Infinity360/releases). Não substitua a dashboard instalada por revisão não homologada.
+- **Atualização pela dashboard (experimental):** Sistema > Console > R3. Habilite HTTPS, atualização e instalação Store nos Recursos; X consulta as últimas 10 releases oficiais (incluindo pré-releases) e Y recarrega o manifesto local. Escolha Local/HDD/USB com LB/RB. A duas vezes para baixar/verificar, depois duas vezes para instalar em pasta separada e outras duas para abrir a candidata (requer Abrir XEX). B cancela; repetir consulta/download retoma parcial válido. A versão anterior e `launch.ini` permanecem intactos. Não há atualização automática de boot nem homologação no console.
 - **PC:** `cmake -S . -B build`, `cmake --build build` e `./build/aurorax`.
 - **Prévia web:** `python -m http.server 8080` e abra `http://localhost:8080/Web/`. Usa dados de teste.
 

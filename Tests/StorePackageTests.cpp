@@ -1,6 +1,7 @@
 #include "StoreSourceDirectory.h"
 #include "StoreHostPolicy.h"
 #include "StorePackage.h"
+#include "DashboardOnlineApproval.h"
 #include "StoreLaunchAlias.h"
 #include "StoreStorage.h"
 #include "TransferRate.h"
@@ -200,5 +201,41 @@ int main(){
     assert(offline.Load());assert(offline.Providers().empty());
     assert(offline.OrphanNativeCount()==1);assert(offline.PruneOrphanNative());assert(offline.OrphanNativeCount()==0);
     assert(offline.Load());assert(offline.OrphanNativeCount()==0);
+#if defined(__linux__)
+    // A release must be official and explicitly enabled; online approval is
+    // separate from the manual manifest and durable across UI reload/backup.
+    StoreItem dashboard;
+    const std::string releaseBytes(4096,'z');StoreSha256 releaseHash;
+    releaseHash.Update(reinterpret_cast<const unsigned char*>(releaseBytes.data()),releaseBytes.size());
+    const auto releaseDigest=releaseHash.Finish();
+    const std::string manual="infinity-0123456789ab\t0.3.99\t4096\t"+releaseDigest+"\n";
+    assert(DashboardUpdate::Parse(manual,dashboard));
+    dashboard.url=DashboardReleaseSource::Asset(dashboard);
+    assert(!out.Begin(dashboard,base,true));
+    std::ofstream(root/"enable-dashboard-update.txt")<<"ENABLE-DASHBOARD-UPDATE\n";
+    auto invalid=dashboard;invalid.url="https://other.example/file.pkg";
+    assert(!out.Begin(invalid,base,true));
+    assert(out.Begin(dashboard,base,true));
+    assert(out.Write(reinterpret_cast<const unsigned char*>(releaseBytes.data()),2048));
+    assert(out.Pause());
+    assert(out.Begin(dashboard,base,true)&&out.Done()==2048);
+    assert(out.Write(reinterpret_cast<const unsigned char*>(releaseBytes.data()+2048),2048)&&out.Finish());
+    assert(!DashboardUpdate::MatchesApproval(base,dashboard));
+    assert(DashboardOnlineApproval::Save(workspace,base,dashboard));
+    assert(DashboardUpdate::MatchesApproval(base,dashboard));
+    const auto approval=DashboardUpdate::OnlinePath(base,"");
+    std::ofstream(root/"infinity360-update.tsv")<<manual;
+    auto newer=dashboard;newer.id="infinity-123456789abc";newer.version="0.3.100";newer.url=DashboardReleaseSource::Asset(newer);
+    assert(out.Begin(newer,base,true)&&out.Write(reinterpret_cast<const unsigned char*>(releaseBytes.data()),4096)&&out.Finish());
+    assert(DashboardOnlineApproval::Save(workspace,base,newer));
+    assert(!DashboardOnlineApproval::Save(workspace,base,dashboard));
+    StoreItem read;assert(DashboardUpdate::Read(base,read)&&DashboardUpdate::SameRelease(dashboard,read));
+    assert(DashboardUpdate::ReadOnline(base,"",read)&&DashboardUpdate::SameRelease(newer,read));
+    fs::rename(approval,approval+".bak"); // interruption between renames
+    assert(DashboardUpdate::ReadOnline(base,"",read)&&DashboardUpdate::SameRelease(newer,read));
+    assert(DashboardUpdate::MatchesApproval(base,newer));
+    fs::remove(root/"enable-dashboard-update.txt");
+    assert(!DashboardUpdate::MatchesApproval(base,newer));
+#endif
     fs::remove_all(root);
 }

@@ -670,6 +670,38 @@ int main(){
                 menu.DiscInstallResult(success?(god?"GOD verificado na biblioteca de "+disc.mount:"DVD extraido e verificado em "+disc.mount):error,success);
                 if(videoFailed){ok=false;break;}
             }
+#if defined(INFINITY_STORE_ZIP) && defined(INFINITY_XSDK_HTTPS)
+            const bool releaseCheck=menu.TakeDashboardReleaseCheck();
+            if(releaseCheck||menu.TakeDashboardDownload(pending)){
+                menu.StopFtp();bool success=false,videoFailed=false;
+                const auto consentPad=InfinityPad::Shared().Generation();
+                auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
+                auto progress=[&](unsigned long long done,unsigned long long total){
+                    INPUT_STATE state{};
+                    if(InfinityPad::Read(&state)!=ERROR_SUCCESS||InfinityPad::Shared().Generation()!=consentPad||
+                       (state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK))||
+                       xsdk_system_ui_open()||XamIsUIActive()||menu.TransferRunning())return false;
+                    const auto now=std::chrono::steady_clock::now();
+                    if(done!=total&&now-last<std::chrono::milliseconds(200))return true;
+                    last=now;canvas.Background();
+                    canvas.Text(48,100,releaseCheck?"INFINITY | Consultar releases oficiais":"INFINITY | Baixar release oficial",36,WHITE,1180);
+                    canvas.Text(48,210,releaseCheck?"MichaelPriest/Infinity360":pending.name,28,WHITE,1180);
+                    canvas.Text(48,300,StorageInfo::FormatBytes(done)+" / "+StorageInfo::FormatBytes(total),24,MUTED,1180);
+                    canvas.Box(48,370,1180,22,0xff28413au,5);
+                    if(total)canvas.Box(48,370,static_cast<int>(1180.0*std::min(done,total)/total),22,LIME,5);
+                    canvas.Text(48,560,"B Cancelar | Sem instalacao ou abertura automatica",22,LIME,1180);
+                    if(!p.Show(canvas,true)){videoFailed=true;return false;}return true;
+                };
+                StoreItem found;
+                const auto message=releaseCheck?XsdkDashboardRelease(dir,INFINITY360_VERSION,progress,found,success):
+                    XsdkDashboardDownload(pending,dir,INFINITY360_VERSION,progress,success);
+                if(releaseCheck)menu.DashboardReleaseResult(found,message,success);
+                else menu.DashboardDownloadResult(message,success);
+                navigation.Suppress();dirty=true;
+                if(videoFailed){ok=false;break;}
+                break;
+            }
+#endif
 #ifdef INFINITY_STORE_ZIP
             if(menu.TakeDashboardLaunch(pending)){
                 menu.StopFtp();

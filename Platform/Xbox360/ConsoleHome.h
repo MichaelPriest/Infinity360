@@ -182,6 +182,10 @@ public:
     bool TakeArtRequest(unsigned& title,bool& cover,bool& remote);
     bool TakeCoverBatch(std::vector<unsigned>& titles);
     bool TakeDashboardUpdate(StoreItem& item);
+    bool TakeDashboardReleaseCheck();
+    bool TakeDashboardDownload(StoreItem& item);
+    void DashboardReleaseResult(const StoreItem& item,const std::string& message,bool success);
+    void DashboardDownloadResult(const std::string& message,bool success);
     bool TakeDashboardLaunch(StoreItem& item);
     void DashboardLaunchResult(const std::string& message);
     void DashboardUpdateResult(const std::string& message,bool success);
@@ -511,6 +515,7 @@ private:
     bool artPending_=false,artRemote_=false,artCover_=true;
     bool coverBatchConfirm_=false,coverBatchPending_=false;
     bool updateActive_=false,updatePending_=false,updateLaunchPending_=false,updateKnown_=false;
+    bool updateReleasePending_=false,updateDownloadPending_=false,updateOnline_=false;
     DashboardUpdate::Consent updateConsent_;
     std::string updateStorage_;
     StoreItem updateItem_{};

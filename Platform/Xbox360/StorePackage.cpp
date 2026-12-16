@@ -1,5 +1,6 @@
 #include "StorePackage.h"
 #include "StorePartial.h"
+#include "DashboardReleaseSource.h"
 #include "StoreInstallPath.h"
 #include "XexLaunchCheck.h"
 #include "MediaUrl.h"
@@ -56,7 +57,7 @@ bool StorePackage::Begin(const StoreItem& item,const std::string& root,bool resu
        item.sha256.size()!=64||item.sha256.find_first_not_of("0123456789abcdef")!=std::string::npos||
        !item.bytes||item.bytes>512ULL*1024*1024)return Fail("Pacote invalido ou acima de 512 MiB.");
     const std::string personal=StoreStorage::Personal(root,item.storage);
-    if(personal.empty()||(item.category=="dashboard"&&!item.storage.empty()))return Fail("Dispositivo Store invalido.");
+    if(personal.empty()||(item.category=="dashboard"&&(!DashboardReleaseSource::PackageOrigin(item)||!DashboardUpdate::Enabled(root))))return Fail("Dispositivo Store invalido.");
     folder_=FileWorkspace::Join(personal,"Store");
     if(!workspace_.CanWrite(personal)&&(!item.storage.empty()||!workspace_.Create(root,"UserFiles")))return Fail("UserFiles indisponivel.");
     if(!workspace_.CanWrite(folder_)&&!workspace_.Create(personal,"Store"))return Fail("Pasta Store indisponivel.");

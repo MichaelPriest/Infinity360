@@ -1559,7 +1559,7 @@ bool ConsoleHome::RemoteStoreAction(const TvRemote::Request& request){
     if(!RemoteStoreEnabled())return false;
     const bool downloadsPanel=section_==System&&page_==Details&&systemTab_==3&&storeDownloads_;
     if(!RemoteAllowed(GlobalGuide)||(!IdleEligible()&&!storeActive_&&!downloadsPanel)||quickGuideOpen_||
-       nativeStorePending_||nativeBatch_||updatePending_||updateLaunchPending_||storeInstallPending_||providerPending_||
+       nativeStorePending_||nativeBatch_||updatePending_||updateLaunchPending_||updateReleasePending_||updateDownloadPending_||storeInstallPending_||providerPending_||
        !store_.NativeQueueValid())return false;
     if(request.key==TvRemote::Key::StoreDevice){
         const auto id=request.query=="local"?std::string{}:request.query;
@@ -1763,7 +1763,7 @@ void ConsoleHome::ControllerChanged(){
     storeManageConfirm_=deleteCollectionConfirm_=backupConfirm_=recoverConfirm_=false;
     archiveTuConfirm_=contentInstallConfirm_=pruneQueueConfirm_=toggleTuConfirm_=false;
     restoreArchivedConfirm_=coverBatchConfirm_=sessionExitConfirm_=false;
-    updateConsent_.Cancel();updatePending_=updateLaunchPending_=false;
+    updateConsent_.Cancel();updatePending_=updateLaunchPending_=updateReleasePending_=updateDownloadPending_=false;
     saveConfirm_=unityConfirm_=artArchiveConfirm_=trainerConfirm_=false;
 #if defined(__XSDK__) && defined(INFINITY_EXPERIMENTAL_SMB_MENU)
     smbConfirm_=false;
@@ -1944,6 +1944,17 @@ std::string ConsoleHome::Press(Key key) {
         }
         if(key==Refresh){RefreshDashboardUpdate();return "";}
 #if defined(INFINITY_STORE_ZIP)
+        if(key==Favorite){
+            updateConsent_.Cancel();
+#if defined(INFINITY_XSDK_HTTPS)
+            if(TransferRunning()||updatePending_||updateLaunchPending_||updateReleasePending_||updateDownloadPending_||
+               !DashboardUpdate::Enabled(dir_))notice_="Habilite atualizacao e conclua transferencias.";
+            else updateReleasePending_=true;
+#else
+            notice_="Consulta HTTPS indisponivel nesta build.";
+#endif
+            return "";
+        }
         if(key==PageUp||key==PageDown){
             updateConsent_.Cancel();
             const std::string volumes[]={"","hdd","usb0","usb1","usb2"};
@@ -1953,16 +1964,29 @@ std::string ConsoleHome::Press(Key key) {
                 const int next=(current+(key==PageDown?n:5-n))%5;
                 const auto personal=StoreStorage::Personal(dir_,volumes[next]);
                 if(!personal.empty()&&fileWorkspace_.CanWrite(personal)){
-                    updateStorage_=volumes[next];updateItem_.storage=updateStorage_;break;
+                    updateStorage_=volumes[next];updateItem_.storage=updateStorage_;
+                    if(!updateOnline_)RefreshDashboardUpdate();break;
                 }
             }
             notice_="Destino: "+StoreStorage::Label(updateStorage_);return "";
         }
         if(key==Accept){
-            if(TransferRunning()||updatePending_||updateLaunchPending_||!updateKnown_||
-               !DashboardUpdate::Approved(dir_,updateItem_,INFINITY360_VERSION)){
-                updateConsent_.Cancel();notice_="Manifesto, permissao ou transferencia ativa. Y consulta.";return "";
+            if(TransferRunning()||updatePending_||updateLaunchPending_||updateReleasePending_||updateDownloadPending_||
+               !updateKnown_||!DashboardUpdate::Enabled(dir_)||
+               !infinity::newerVersion(updateItem_.version,INFINITY360_VERSION)){
+                updateConsent_.Cancel();notice_="Manifesto, permissao ou transferencia ativa. X consulta; Y local.";return "";
             }
+            const bool approved=DashboardUpdate::Approved(dir_,updateItem_,INFINITY360_VERSION);
+            if(updateOnline_&&(!approved||!store_.PackagePresent(updateItem_))){
+                if(!fileWorkspace_.CanWrite(StoreStorage::Personal(dir_,updateStorage_))){
+                    updateConsent_.Cancel();notice_="Destino nao permite escrita; escolha LB/RB.";return "";
+                }
+                const auto before=updateConsent_.Confirming();
+                if(updateConsent_.Press(Action::Download)==Action::Download)updateDownloadPending_=true;
+                else notice_=before==Action::None?"A confirma baixar/verificar release oficial neste destino.":"Situacao mudou; confirme novamente.";
+                return "";
+            }
+            if(!approved){updateConsent_.Cancel();notice_="Manifesto local alterado; Y recarrega.";return "";}
             const auto destination=StoreInstallPath::Folder(dir_,updateItem_);
             const bool present=!destination.empty()&&fileWorkspace_.CanBrowse(destination);
             if(destination.empty()||(present&&!store_.Installed(updateItem_))){
@@ -3537,13 +3561,38 @@ bool ConsoleHome::TakeArtRequest(unsigned& title,bool& cover,bool& remote){
     if(!artPending_)return false;artPending_=false;title=artTitle_;cover=artCover_;remote=artRemote_;return true;
 }
 void ConsoleHome::RefreshDashboardUpdate(){
-    updateConsent_.Cancel();updateKnown_=DashboardUpdate::Read(dir_,updateItem_);
+    updateConsent_.Cancel();updateOnline_=false;
+    updateKnown_=DashboardUpdate::Read(dir_,updateItem_);
+    StoreItem online;
+    if(DashboardUpdate::ReadOnline(dir_,updateStorage_,online)){
+        if(!updateKnown_||infinity::newerVersion(online.version,updateItem_.version)){
+            updateItem_=online;updateKnown_=true;
+        }else if(!infinity::newerVersion(updateItem_.version,online.version)&&!DashboardUpdate::SameRelease(updateItem_,online)){
+            updateKnown_=false;updateItem_={};notice_="Manifestos da mesma versao divergem. X consulta oficial.";return;
+        }
+    }
     updateItem_.storage=updateStorage_;
     if(updateKnown_&&!infinity::newerVersion(updateItem_.version,INFINITY360_VERSION)){
         updateKnown_=false;updateItem_=StoreItem();
         notice_="Atualizacao recusada: versao igual, anterior ou invalida.";return;
     }
-    notice_=updateKnown_?"Manifesto local lido; confira SHA-256 da Release.":"Copie infinity360-update.tsv da Release para MenuPreview.";
+    notice_=updateKnown_?"Manifesto local lido; confira SHA-256 da Release.":"X consulta Release oficial ou Y recarrega manifesto local.";
+}
+bool ConsoleHome::TakeDashboardReleaseCheck(){
+    if(!updateReleasePending_)return false;updateReleasePending_=false;return true;
+}
+bool ConsoleHome::TakeDashboardDownload(StoreItem& item){
+    if(!updateDownloadPending_)return false;updateDownloadPending_=false;item=updateItem_;return true;
+}
+void ConsoleHome::DashboardReleaseResult(const StoreItem& item,const std::string& message,bool success){
+    updateConsent_.Cancel();
+    if(success){updateItem_=item;updateItem_.storage=updateStorage_;updateKnown_=updateOnline_=true;}
+    notice_=message;
+}
+void ConsoleHome::DashboardDownloadResult(const std::string& message,bool success){
+    updateConsent_.Cancel();
+    if(success)RefreshDashboardUpdate();
+    notice_=message;RecordEvent(success?"Release oficial verificada":"Download da dashboard nao concluido");
 }
 bool ConsoleHome::TakeDashboardUpdate(StoreItem& item){
     if(!updatePending_)return false;updatePending_=false;item=updateItem_;return true;
@@ -3572,7 +3621,8 @@ void ConsoleHome::DrawDashboardUpdate(HomeCanvas& c) const{
         const auto source=DashboardUpdate::PackagePath(fileWorkspace_,dir_,updateItem_);
         c.TextFit(48,310,"Origem: "+(source.empty()?FileWorkspace::Join(FileWorkspace::Join(personal,"Store"),"Infinity360-Update-XSDK-"+updateItem_.version+".pkg"):source),19,White,1170);
         c.TextFit(48,355,"Destino: "+destination,19,White,1170);
-        const char* status=installed?"Candidata instalada. A: verificar e abrir.":
+        const bool needsDownload=updateOnline_&&(!DashboardUpdate::Approved(dir_,updateItem_,INFINITY360_VERSION)||source.empty());
+        const char* status=needsDownload?"Release oficial consultada. A: baixar/verificar.":installed?"Candidata instalada. A: verificar e abrir.":
             present?"Destino ocupado ou recibo divergente; nenhuma sobrescrita.":
             store_.PackagePresent(updateItem_)?"Pacote localizado. A: instalar candidata.":"Pacote .pkg ainda nao localizado.";
         c.TextFit(48,405,status,21,installed?Lime:Muted,1170);
@@ -3583,8 +3633,9 @@ void ConsoleHome::DrawDashboardUpdate(HomeCanvas& c) const{
     const auto confirming=updateConsent_.Confirming();
     const char* controls=confirming==Action::Launch?"A Confirmar abertura | B Cancelar":
         confirming==Action::Install?"A Confirmar instalacao | B Cancelar":
-        installed?"A Verificar/abrir | LB/RB Destino | Y Consultar | B Voltar":
-        "A Instalar | LB/RB Destino | Y Consultar | B Voltar";
+        confirming==Action::Download?"A Confirmar download/verificacao | B Cancelar":
+        installed?"A Verificar/abrir | LB/RB Destino | X Online | Y Local | B Voltar":
+        "A Baixar/instalar | LB/RB Destino | X Online | Y Local | B Voltar";
     InfinityButtons::Strip(c,48,600,controls,18,Lime,1170);
 }
 void ConsoleHome::PrepareCoverBatch(){
@@ -4024,7 +4075,7 @@ bool ConsoleHome::PowerBusy()const{
         nativeStorePending_||nativeBatch_||storeInstallPending_||providerPending_||luaDownloadPending_||luaManifestPending_||
         discPending_||discSystemExit_||packageImportPending_||backupPending_||
         recoverPending_||contentInstallPending_||artPending_||coverBatchPending_||
-        updatePending_||updateLaunchPending_||unityPending_||unityDownloadPending_;
+        updatePending_||updateLaunchPending_||updateReleasePending_||updateDownloadPending_||unityPending_||unityDownloadPending_;
 }
 void ConsoleHome::DrawPower(HomeCanvas& c)const{
     c.Text(45,349,std::string(c.Tr("Console | Energia experimental")),27,White,1170);

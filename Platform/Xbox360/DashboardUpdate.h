@@ -5,6 +5,7 @@
 #include "UpdateInstallPath.h"
 #include "FileWorkspace.h"
 #include "StoreStorage.h"
+#include "SavedFile.h"
 #include <fstream>
 #include <sstream>
 namespace DashboardUpdate {
@@ -27,14 +28,27 @@ inline bool Parse(const std::string& data,StoreItem& out){
     out.id=id;out.name="INFINITY 360 "+version;out.version=version;out.category="dashboard";out.sha256=digest;
     out.bytes=size;out.rights="Manually approved INFINITY 360 release";return true;
 }
-inline bool Read(const std::string& root,StoreItem& out){
-    out={};FileWorkspace ws(root);
-    const auto path=FileWorkspace::Join(root,"infinity360-update.tsv");
-    if(!ws.CanReadFile(path))return false;
+inline bool ReadPath(const std::string& path,StoreItem& out){
+    out={};
     std::ifstream input(path.c_str(),std::ios::binary|std::ios::ate);
     if(!input||input.tellg()<1||input.tellg()>256)return false;
     std::string data(static_cast<size_t>(input.tellg()),'\0');input.seekg(0);
     return bool(input.read(&data[0],data.size()))&&Parse(data,out);
+}
+inline bool Read(const std::string& root,StoreItem& out){
+    out={};FileWorkspace ws(root);
+    const auto path=FileWorkspace::Join(root,"infinity360-update.tsv");
+    return ws.CanReadFile(path)&&ReadPath(path,out);
+}
+inline std::string OnlinePath(const std::string& root,const std::string& storage){
+    const auto personal=StoreStorage::Personal(root,storage);
+    return personal.empty()?"":FileWorkspace::Join(FileWorkspace::Join(personal,"Store"),"infinity360-online-update.tsv");
+}
+inline bool ReadOnline(const std::string& root,const std::string& storage,StoreItem& out){
+    out={};FileWorkspace ws(root);const auto base=OnlinePath(root,storage);
+    if(base.empty())return false;
+    const auto path=savedFile(base);
+    return ws.CanReadPersonalFile(path)&&ReadPath(path,out);
 }
 inline bool Enabled(const std::string& root){
     std::ifstream flag(FileWorkspace::Join(root,"enable-dashboard-update.txt").c_str());
@@ -47,7 +61,8 @@ inline bool SameRelease(const StoreItem& a,const StoreItem& b){
 }
 inline bool MatchesApproval(const std::string& root,const StoreItem& item){
     StoreItem current;
-    return Enabled(root)&&Read(root,current)&&SameRelease(current,item);
+    return Enabled(root)&&((Read(root,current)&&SameRelease(current,item))||
+        (ReadOnline(root,item.storage,current)&&SameRelease(current,item)));
 }
 inline bool Approved(const std::string& root,const StoreItem& item,const std::string& runningVersion){
     return MatchesApproval(root,item)&&infinity::newerVersion(item.version,runningVersion);
@@ -67,7 +82,7 @@ inline std::string PackagePath(const FileWorkspace& ws,const std::string& root,c
 }
 // Local two-press confirmation. A changed candidate state invalidates rather
 // than repurposes consent (install must not become launch on the second A).
-enum class Action { None, Install, Launch };
+enum class Action { None, Download, Install, Launch };
 class Consent {
     Action confirm_=Action::None;
 public:

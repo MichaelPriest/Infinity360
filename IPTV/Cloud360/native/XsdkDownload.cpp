@@ -5,6 +5,8 @@
 #include "DownloadRange.h"
 #include "StoreHostPolicy.h"
 #include "WeatherJson.h"
+#include "DashboardRelease.h"
+#include "DashboardOnlineApproval.h"
 #include <cctype>
 #include <algorithm>
 #include <curl/curl.h>
@@ -75,6 +77,7 @@ std::string XsdkDownload(const StoreItem& item,const std::string& root,
     std::ifstream opt((root+"enable-https-store.txt").c_str());
     std::string marker;
     if(!std::getline(opt,marker)||marker!="ENABLE-HTTPS-STORE")return "Download HTTPS bloqueado: habilite a previa.";
+    if(item.category=="dashboard"&&(!DashboardReleaseSource::PackageOrigin(item)||!DashboardUpdate::Enabled(root)))return "Fonte de atualizacao recusada.";
     if(!StoreNativeSource(item,root))return "Host HTTPS nao autorizado no arquivo de servidores.";
     const std::string ca="game:/cacert.pem";
     {std::ifstream file(ca.c_str(),std::ios::binary|std::ios::ate);
@@ -133,7 +136,8 @@ std::string XsdkDownload(const StoreItem& item,const std::string& root,
             char* destination=nullptr;
             if(curl_easy_getinfo(curl,CURLINFO_REDIRECT_URL,&destination)!=CURLE_OK||!destination)break;
             const std::string next(destination);
-            if(!StoreHostPolicy::ReleaseRedirect(item.url,next,root))break;
+            if(!StoreHostPolicy::ReleaseRedirect(item.url,next,root)||
+               (item.category=="dashboard"&&!DashboardReleaseSource::Redirect(next)))break;
             currentUrl=next;
         }
         if(result==CURLE_OK||t.cancelled||t.invalidResponse||!output.Error().empty()||output.Done()>=item.bytes)break;
@@ -174,7 +178,7 @@ int catalogProgress(void* opaque,curl_off_t,curl_off_t,curl_off_t,curl_off_t){
 }
 }
 static std::string fetchMetadata(const std::string& url,unsigned long long limit,bool exact,const std::string& root,
-    const std::function<bool(unsigned long long,unsigned long long)>& progress,std::string& data,bool& success,long timeout=90){
+    const std::function<bool(unsigned long long,unsigned long long)>& progress,std::string& data,bool& success,long timeout=90,bool officialManifest=false){
     success=false;data.clear();
     std::ifstream opt((root+"enable-https-store.txt").c_str());std::string marker;
     if(!std::getline(opt,marker)||marker!="ENABLE-HTTPS-STORE")return "HTTPS bloqueado.";
@@ -188,6 +192,13 @@ static std::string fetchMetadata(const std::string& url,unsigned long long limit
     CURL* curl=curl_easy_init();
     if(!curl){curl_global_cleanup();return "Falha ao criar sessao HTTPS.";}
     CatalogTransfer transfer{"",limit,progress};bool options=true;
+    curl_slist* headers=nullptr;
+    if(url==DashboardReleaseSource::Api()){
+        headers=curl_slist_append(nullptr,"Accept: application/vnd.github+json");
+        curl_slist* version=headers?curl_slist_append(headers,"X-GitHub-Api-Version: 2022-11-28"):nullptr;
+        if(!version)options=false;else headers=version;
+        if(options&&curl_easy_setopt(curl,CURLOPT_HTTPHEADER,headers)!=CURLE_OK)options=false;
+    }
     #define SET(k,v) do { if(curl_easy_setopt(curl,k,v)!=CURLE_OK)options=false; } while(0)
     SET(CURLOPT_URL,url.c_str());
     SET(CURLOPT_PROTOCOLS_STR,"https");
@@ -212,14 +223,74 @@ static std::string fetchMetadata(const std::string& url,unsigned long long limit
     SET(CURLOPT_XFERINFODATA,&transfer);
     SET(CURLOPT_NOPROGRESS,0L);
     #undef SET
-    const CURLcode result=options?curl_easy_perform(curl):CURLE_FAILED_INIT;
-    long status=0;curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&status);
-    curl_easy_cleanup(curl);curl_global_cleanup();
+    CURLcode result=CURLE_FAILED_INIT;long status=0;
+    // Manifest only: explicit redirects to the official asset CDN. Never follow API redirects.
+    for(unsigned hop=0;options&&hop<3;++hop){
+        transfer.data.clear();
+        result=(officialManifest||url==DashboardReleaseSource::Api())?
+            StorePump::Run(curl,[&](){return catalogProgress(&transfer,0,0,0,0)==0;}):curl_easy_perform(curl);
+        curl_easy_getinfo(curl,CURLINFO_RESPONSE_CODE,&status);
+        if(!officialManifest||status<300||status>=400||hop==2||result==CURLE_ABORTED_BY_CALLBACK)break;
+        char* redirect=nullptr;
+        if(curl_easy_getinfo(curl,CURLINFO_REDIRECT_URL,&redirect)!=CURLE_OK||!redirect)break;
+        const std::string next(redirect);
+        if(!DashboardReleaseSource::Redirect(next)||!StoreHostPolicy::ReleaseRedirect(url,next,root)||
+           curl_easy_setopt(curl,CURLOPT_URL,next.c_str())!=CURLE_OK)break;
+    }
+    curl_easy_cleanup(curl);curl_slist_free_all(headers);curl_global_cleanup();
     if(!options)return "Configuracao HTTPS indisponivel.";
     if(result!=CURLE_OK||status!=200||(exact&&transfer.data.size()!=limit))return "Resposta HTTPS incompleta ou recusada.";
     if(!progress(transfer.data.size(),limit))return "Consulta cancelada.";
     data.swap(transfer.data);success=true;return "";
 }
+std::string XsdkDashboardRelease(const std::string& root,const std::string& running,
+    const std::function<bool(unsigned long long,unsigned long long)>& progress,StoreItem& item,bool& success){
+    success=false;item={};
+    if(!DashboardUpdate::Enabled(root))return "Habilite atualizacao da dashboard nos Recursos.";
+    std::string data;bool fetched=false;
+    auto error=fetchMetadata(DashboardReleaseSource::Api(),512*1024,false,root,progress,data,fetched,45);
+    if(!fetched)return "Consulta oficial: "+error;
+    DashboardRelease::Offer offer;
+    if(!DashboardRelease::Select(data,running,offer))return "Nenhuma release oficial mais nova, completa e com SHA-256 verificavel.";
+    error=fetchMetadata(DashboardReleaseSource::Asset(offer.item,true),offer.manifestBytes,true,root,progress,data,fetched,30,true);
+    if(!fetched)return "Manifesto oficial: "+error;
+    if(!DashboardRelease::VerifyManifest(offer,data))return "Manifesto divergente do pacote publicado.";
+    item=offer.item;success=true;return "Release oficial conferida. A solicita download; A confirma.";
+}
+std::string XsdkDashboardDownload(const StoreItem& item,const std::string& root,const std::string& running,
+    const std::function<bool(unsigned long long,unsigned long long)>& progress,bool& success){
+    success=false;
+    if(!DashboardUpdate::Enabled(root)||!DashboardReleaseSource::PackageOrigin(item)||
+       !infinity::newerVersion(item.version,running))return "Release recusada.";
+    // Reconfirm the published metadata before staging; never change the selected candidate.
+    StoreItem latest;bool found=false;
+    auto result=XsdkDashboardRelease(root,running,progress,latest,found);
+    if(!found||!DashboardUpdate::SameRelease(latest,item)||latest.url!=item.url)return "Release alterada ou indisponivel. Consulte novamente (X).";
+    FileWorkspace ws(root);
+    if(DashboardUpdate::PackagePath(ws,root,item).empty()){
+        bool downloaded=false;result=XsdkDownload(item,root,progress,downloaded);
+        if(!downloaded)return result;
+    }
+    // Rehash existing or newly published bytes before authorizing installation.
+    const auto path=DashboardUpdate::PackagePath(ws,root,item);
+    if(path.empty())return "Pacote nao localizado apos download.";
+    std::ifstream in(path.c_str(),std::ios::binary|std::ios::ate);
+    if(!in||in.tellg()<0||static_cast<unsigned long long>(in.tellg())!=item.bytes)return "Pacote local com tamanho divergente.";
+    in.seekg(0);StoreSha256 hash;unsigned char block[32768];unsigned long long done=0;
+    while(done<item.bytes){
+        if(!progress(done,item.bytes))return "Verificacao cancelada.";
+        const auto want=static_cast<std::streamsize>(std::min<unsigned long long>(sizeof block,item.bytes-done));
+        if(!in.read(reinterpret_cast<char*>(block),want))return "Falha ao reler pacote.";
+        hash.Update(block,static_cast<size_t>(want));done+=want;
+    }
+    if(in.peek()!=std::char_traits<char>::eof()||hash.Finish()!=item.sha256)return "Pacote local divergente; nenhuma sobrescrita.";
+    if(!progress(done,item.bytes)||!DashboardUpdate::Enabled(root))return "Aprovacao cancelada.";
+    // Persist the approval in the same personal volume. Manual manifest is never overwritten.
+    if(!DashboardOnlineApproval::Save(ws,root,item)||!DashboardUpdate::MatchesApproval(root,item))
+        return "Pacote salvo; aprovacao nao registrada. Repita verificacao.";
+    success=true;return "Pacote e manifesto verificados. A solicita instalar; A confirma.";
+}
+
 std::string XsdkLuaSync(const InfinityLuaRepo::Manifest& manifest,const std::string& root,
     const std::function<bool(unsigned long long,unsigned long long)>& progress,bool& success){
     success=false;

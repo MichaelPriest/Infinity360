@@ -16,6 +16,10 @@ int main(){
     check(consent.Press(Action::Install)==Action::None);
     check(consent.Press(Action::None)==Action::None);
     check(consent.Confirming()==Action::None);
+    check(consent.Press(Action::Download)==Action::None);
+    check(consent.Press(Action::Install)==Action::None);
+    check(consent.Press(Action::Download)==Action::None);
+    check(consent.Press(Action::Download)==Action::Download);
     StoreItem a,b;
     check(Parse("infinity-0123456789ab\t0.3.98\t4096\t"+std::string(64,'a')+"\n",a));
     b=a;b.storage="usb0";check(SameRelease(a,b));

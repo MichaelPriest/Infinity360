@@ -537,8 +537,25 @@ int main(int argc,char** argv) {
         assert(!app.TakeDashboardLaunch(item));
         app.Press(ConsoleHome::Accept);app.ControllerChanged();app.Press(ConsoleHome::Accept);
         assert(!app.TakeDashboardLaunch(item));
+        // Simulate the verified response from the native HTTPS backend.
+        app.ControllerChanged();
+        StoreItem offer;
+        const std::string newerId="infinity-123456789abc";
+        const std::string row=newerId+"\t10.0.0\t4096\t"+hash+"\n";
+        assert(DashboardUpdate::Parse(row,offer));
+        app.DashboardReleaseResult(offer,"Official release",true);
+        app.Press(ConsoleHome::Accept);assert(!app.TakeDashboardDownload(item));
+        app.ControllerChanged();
+        app.Press(ConsoleHome::Accept);assert(!app.TakeDashboardDownload(item));
+        app.Press(ConsoleHome::Accept);assert(app.TakeDashboardDownload(item)&&item.id==newerId);
+        assert(!app.TakeDashboardUpdate(item));
+        std::ofstream(store/"infinity360-online-update.tsv")<<row;
+        std::ofstream(store/(newerId+".pkg"),std::ios::binary)<<std::string(4096,'p');
+        app.DashboardDownloadResult("Verified",true);
+        app.Press(ConsoleHome::Accept);assert(!app.TakeDashboardUpdate(item));
+        app.Press(ConsoleHome::Accept);assert(app.TakeDashboardUpdate(item)&&item.id==newerId);
         fs::remove(p/"enable-dashboard-update.txt");
-        app.Press(ConsoleHome::Accept);assert(!app.TakeDashboardLaunch(item));
+        app.Press(ConsoleHome::Accept);assert(!app.TakeDashboardLaunch(item)&&!app.TakeDashboardUpdate(item)&&!app.TakeDashboardDownload(item));
     }
 #endif
     {

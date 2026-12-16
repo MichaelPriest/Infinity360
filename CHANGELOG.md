@@ -1,5 +1,12 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.99 Alpha — Atualização online da dashboard (código-fonte)
+
+- Consulta manual das releases oficiais do Infinity360, incluindo pré-releases unificadas; rejeita downgrade, drafts, ambiguidade, URLs divergentes e releases sem SHA-256 publicado.
+- Conferência cruzada do manifesto TSV com os digests, tamanho, versão e ID da release. HTTPS com CA, certificado/host verificados e redirecionamentos restritos aos CDN oficiais.
+- Download/retomada para Local/HDD/USB após duas confirmações físicas; verifica novamente a release e o pacote antes de publicar aprovação no mesmo volume. Não sobrescreve manifesto manual nem pacote existente.
+- Instalação e abertura continuam ações separadas, com verificação e versão anterior preservada. Testes portáteis; build XSDK e homologação física pendentes.
+
 ## V0.3.98 Alpha — Abertura verificada da candidata (código-fonte)
 
 - A tela de atualização aceita o nome original da release ou o identificador do pacote. LB/RB seleciona a pasta local, HDD ou USB disponíveis; a origem e o destino aparecem na interface.

@@ -28,3 +28,9 @@ std::string XsdkUnityDownload(const XboxExecutionInfo& info,const UnityUpdate& s
 std::string XsdkUnityCover(unsigned title,const std::string& root,const std::function<bool(unsigned long long,unsigned long long)>& progress,bool& success);
 
 std::string XsdkWeather(unsigned city,const std::string& root,const std::function<bool(unsigned long long,unsigned long long)>& progress,ClockWeather::Reading& reading);
+
+// Official release lookup and explicit verified package staging (no installation).
+std::string XsdkDashboardRelease(const std::string& root,const std::string& running,
+    const std::function<bool(unsigned long long,unsigned long long)>& progress,StoreItem& item,bool& success);
+std::string XsdkDashboardDownload(const StoreItem& item,const std::string& root,const std::string& running,
+    const std::function<bool(unsigned long long,unsigned long long)>& progress,bool& success);
