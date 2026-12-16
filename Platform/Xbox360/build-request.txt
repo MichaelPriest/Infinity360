@@ -1,4 +1,4 @@
 INFINITY 360 — development validation
 Requested: 2026-12-16
-Baseline: 17d90997ae5773807756f59114ec7221cf017cd5
-Build and validate the unified XSDK FFmpeg distribution and update package for Xenia and hardware testing. Artifacts only; do not publish or modify main.
+Baseline: 2fd152031baae21261a20dbdfca1de0d2df8275b
+Retry unified XSDK FFmpeg build after removing unused cmath header. Artifacts only; do not publish or modify main.
