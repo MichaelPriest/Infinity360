@@ -204,3 +204,7 @@ add_test(NAME update_preferences COMMAND update_preferences_tests)
 add_executable(update_package_registry_tests Tests/UpdatePackageRegistryTests.cpp)
 target_include_directories(update_package_registry_tests PRIVATE Platform/Xbox360)
 add_test(NAME update_package_registry COMMAND update_package_registry_tests)
+
+add_executable(update_package_storage_tests Tests/UpdatePackageStorageTests.cpp)
+target_include_directories(update_package_storage_tests PRIVATE Platform/Xbox360)
+add_test(NAME update_package_storage COMMAND update_package_storage_tests)
