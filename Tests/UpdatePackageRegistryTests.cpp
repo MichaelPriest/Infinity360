@@ -11,5 +11,11 @@ int main(){
     check(registeredExecutable("Hdd:/UserFiles",r,"0.5.0").empty());
     check(!decodePackageRegistry("INFINITY-PACKAGES-1\n0.4.0\t../bad\n",decoded)&&decoded==r);
     check(!decodePackageRegistry("INFINITY-PACKAGES-1\n0.4.0\tinfinity-abcdef123456\n0.4.0\tinfinity-123456789abc\n",decoded));
+    const std::string framed=encodePackageRegistry(r);
+    for(size_t n=0;n<framed.size();++n)
+        check(!decodePackageRegistry(framed.substr(0,n),decoded)&&decoded==r);
+    check(!decodePackageRegistry(framed+"extra\n",decoded)&&decoded==r);
+    check(!decodePackageRegistry("INFINITY-PACKAGES-2\n0.4.0\t../bad\nEND-PACKAGES\n",decoded));
+    check(!decodePackageRegistry("INFINITY-PACKAGES-2\n0.4.0\tinfinity-abcdef123456\n0.4.0\tinfinity-123456789abc\nEND-PACKAGES\n",decoded));
     r["0.5.0"]=r["0.4.0"];check(encodePackageRegistry(r).empty());
 }
