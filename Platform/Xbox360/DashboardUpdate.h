@@ -1,8 +1,10 @@
 #pragma once
 #include "StoreCatalog.h"
 #include "BootRecovery.h"
+#include "UpdateCoordinator.h"
 #include "UpdateInstallPath.h"
 #include "FileWorkspace.h"
+#include "StoreStorage.h"
 #include <fstream>
 #include <sstream>
 namespace DashboardUpdate {
@@ -38,4 +40,44 @@ inline bool Enabled(const std::string& root){
     std::ifstream flag(FileWorkspace::Join(root,"enable-dashboard-update.txt").c_str());
     std::string line;return bool(std::getline(flag,line))&&line=="ENABLE-DASHBOARD-UPDATE";
 }
+// Storage is an explicit local choice; the manifest never names a raw path.
+inline bool SameRelease(const StoreItem& a,const StoreItem& b){
+    return a.category=="dashboard"&&b.category=="dashboard"&&a.id==b.id&&
+        a.version==b.version&&a.bytes==b.bytes&&a.sha256==b.sha256;
+}
+inline bool MatchesApproval(const std::string& root,const StoreItem& item){
+    StoreItem current;
+    return Enabled(root)&&Read(root,current)&&SameRelease(current,item);
+}
+inline bool Approved(const std::string& root,const StoreItem& item,const std::string& runningVersion){
+    return MatchesApproval(root,item)&&infinity::newerVersion(item.version,runningVersion);
+}
+// Resolve only two fixed names in the explicitly chosen personal Store
+// directory. Keep existing ID-based files compatible; never accept a raw path.
+inline std::string PackagePath(const FileWorkspace& ws,const std::string& root,const StoreItem& item){
+    if(item.category!="dashboard"||!ValidId(item.id)||!infinity::BootRecovery::validVersion(item.version)||
+       item.version.size()>16||!StoreStorage::Valid(item.storage))return "";
+    const auto personal=StoreStorage::Personal(root,item.storage);
+    if(personal.empty())return "";
+    const auto store=FileWorkspace::Join(personal,"Store");
+    const auto byId=FileWorkspace::Join(store,item.id+".pkg");
+    if(ws.CanReadPersonalFile(byId))return byId;
+    const auto release=FileWorkspace::Join(store,"Infinity360-Update-XSDK-"+item.version+".pkg");
+    return ws.CanReadPersonalFile(release)?release:std::string();
+}
+// Local two-press confirmation. A changed candidate state invalidates rather
+// than repurposes consent (install must not become launch on the second A).
+enum class Action { None, Install, Launch };
+class Consent {
+    Action confirm_=Action::None;
+public:
+    void Cancel(){confirm_=Action::None;}
+    Action Confirming()const{return confirm_;}
+    Action Press(Action choice){
+        if(choice==Action::None){Cancel();return Action::None;}
+        if(confirm_==Action::None){confirm_=choice;return Action::None;}
+        const Action accepted=confirm_==choice?choice:Action::None;
+        Cancel();return accepted;
+    }
+};
 }

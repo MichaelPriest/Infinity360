@@ -4,6 +4,7 @@
 #include "StoreSha256.h"
 #include "MediaUrl.h"
 #include "StoreInstallPath.h"
+#include "DashboardUpdate.h"
 #include "XexLaunchCheck.h"
 #include "SavedFile.h"
 #include "FileWorkspace.h"
@@ -384,6 +385,7 @@ bool StoreCatalog::InstalledFolder(const StoreItem& item) const{
 bool StoreCatalog::PackagePresent(const StoreItem& item) const{
     if(StoreInstallPath::Folder(root_,item).empty())return false;
     FileWorkspace ws(root_);
+    if(item.category=="dashboard")return !DashboardUpdate::PackagePath(ws,root_,item).empty();
     return ws.CanReadPersonalFile(FileWorkspace::Join(FileWorkspace::Join(StoreStorage::Personal(root_,item.storage),"Store"),item.id+".pkg"));
 }
 bool StoreCatalog::BackupAvailable(const StoreItem& item) const{

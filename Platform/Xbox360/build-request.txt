@@ -1,4 +1,4 @@
-INFINITY 360 V0.3.97 Alpha — development validation
+INFINITY 360 V0.3.98 Alpha — development validation
 Requested: 2026-12-16
-Baseline: 19fc9b87a1c8d3039d9720b09a1fb930a0244b33
-Build the unified XSDK FFmpeg distribution, update package and isolated experimental recovery launcher on feature/controle-recursos-xsdk. Artifacts only; do not publish or modify main.
+Baseline: 471b9d9f2eddec13ff3ee67c9020bd06d5160e2e
+Build and validate the unified XSDK FFmpeg distribution, verified in-dashboard candidate handoff, update package and isolated experimental recovery launcher. Artifacts only; do not publish or modify main.

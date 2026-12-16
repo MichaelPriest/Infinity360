@@ -53,6 +53,7 @@ def candidate_case(entries, expected="fail", enabled=True):
         (root/"aurorax-profile.txt").write_text("T\t1\n")
         (root/"aurorax-collections.txt.bak").write_text("Collection")
         (root/"credentials.txt").write_text("private")
+        (root/"enable-continuous-session.txt").write_text("ENABLE-CONTINUOUS-SESSION\n")
         identity="infinity-0123456789ab"
         (store/"fixture.pkg").write_bytes(b"fixture")
         package=store/(identity+".pkg")
@@ -70,6 +71,7 @@ def candidate_case(entries, expected="fail", enabled=True):
             assert (installed/"PreferenceBackup/backup-complete.dat").is_file()
             assert not (installed/"MenuPreview/credentials.txt").exists()
             assert not (installed/"MenuPreview/enable-dashboard-update.txt").exists()
+            assert (installed/"MenuPreview/enable-continuous-session.txt").read_text()=="ENABLE-CONTINUOUS-SESSION\n"
 candidate=bytearray(xex)
 struct.pack_into(">I",candidate,20,1)
 struct.pack_into(">II",candidate,24,0x00040006,64)
@@ -105,7 +107,7 @@ with tempfile.TemporaryDirectory() as td:
         archive.writestr("MenuPreview/enable-file-writes.txt","ENABLE-FILE-WRITES\n")
     package,manifest=build_dashboard_update(full,version,commit)
     identity="infinity-"+commit[:12]
-    package.rename(store/(identity+".pkg"))
+    package.rename(store/package.name)
     (store/"fixture.pkg").write_bytes(b"fixture")
     (root/"aurorax-profile.txt").write_text("T\t1\n")
     subprocess.run([probe,td,"0"*64,"ok","dashboard"],check=True)

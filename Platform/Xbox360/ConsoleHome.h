@@ -182,6 +182,8 @@ public:
     bool TakeArtRequest(unsigned& title,bool& cover,bool& remote);
     bool TakeCoverBatch(std::vector<unsigned>& titles);
     bool TakeDashboardUpdate(StoreItem& item);
+    bool TakeDashboardLaunch(StoreItem& item);
+    void DashboardLaunchResult(const std::string& message);
     void DashboardUpdateResult(const std::string& message,bool success);
     void CoverBatchResult(unsigned saved,unsigned failed,bool cancelled);
     void ArtResult(const std::string& message,bool success);
@@ -508,7 +510,9 @@ private:
     bool restoreArchivedConfirm_=false;
     bool artPending_=false,artRemote_=false,artCover_=true;
     bool coverBatchConfirm_=false,coverBatchPending_=false;
-    bool updateActive_=false,updateConfirm_=false,updatePending_=false,updateKnown_=false;
+    bool updateActive_=false,updatePending_=false,updateLaunchPending_=false,updateKnown_=false;
+    DashboardUpdate::Consent updateConsent_;
+    std::string updateStorage_;
     StoreItem updateItem_{};
     void RefreshDashboardUpdate();
     void DrawDashboardUpdate(HomeCanvas& c) const;

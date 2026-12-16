@@ -155,6 +155,84 @@ size_t writeChunk(void* opaque,mz_uint64 offset,const void* data,size_t n){
     }
     o.done+=n;return o.progress(o.base+o.done,o.total)?n:0;
 }
+bool dashboardPlan(const std::map<std::string,Node>& nodes,unsigned long long expanded,std::string& error){
+    const auto required=[&](const char* key,unsigned long long min,unsigned long long max){
+        auto it=nodes.find(key);return it!=nodes.end()&&!it->second.directory&&it->second.size>=min&&it->second.size<=max;
+    };
+    if(expanded>128ULL*1024*1024||!required("home.tga",18,8*1024*1024)||!required("cacert.pem",1024,1024*1024)||
+       !required("menupreview/infinity-preview.txt",24,64)){error="Recursos obrigatorios da dashboard ausentes.";return false;}
+    for(const auto& entry:nodes){
+        const auto& key=entry.first;
+        if(key=="version.txt"||key=="build-commit.txt"){
+            if(!required(key.c_str(),1,key=="version.txt"?17:41)){error="Metadado da build invalido.";return false;}
+            continue;
+        }
+        if(key=="default.xex"||key=="home.tga"||key=="cacert.pem"||key=="leia-me.txt"||key=="menupreview"||
+           key=="menupreview/infinity-preview.txt"||key=="menupreview/userfiles"||key=="licenses"||key.compare(0,9,"licenses/")==0)continue;
+        error="Arquivo inesperado no pacote de atualizacao.";return false;
+    }
+    return true;
+}
+bool dashboardIdentity(const std::string& folder,const StoreItem& item,const std::map<std::string,Node>& nodes,
+    bool requireMetadata,std::string& error){
+    auto reject=[&](const char* reason){error=reason;return false;};
+    std::ifstream xex(FileWorkspace::Join(folder,"default.xex").c_str(),std::ios::binary);
+    if(!XexLaunchCheck::Header(xex))return reject("default.xex invalido.");
+    XboxExecutionInfo info{};
+    if(!ContentCatalog::ReadExecutionInfo(FileWorkspace::Join(folder,"default.xex"),info)||info.titleId!=0x494E4633u)
+        return reject("Title ID da dashboard divergente.");
+    if(nodes.count("version.txt")!=nodes.count("build-commit.txt")||(requireMetadata&&!nodes.count("version.txt")))
+        return reject("Metadados de versao/commit incompletos.");
+    if(nodes.count("version.txt")){
+        std::ifstream v(FileWorkspace::Join(folder,nodes.at("version.txt").name).c_str());
+        std::ifstream c(FileWorkspace::Join(folder,nodes.at("build-commit.txt").name).c_str());
+        std::string version,commit,extra;
+        if(!std::getline(v,version)||std::getline(v,extra)||version!=item.version||
+           !std::getline(c,commit)||std::getline(c,extra)||commit.size()!=40||
+           commit.find_first_not_of("0123456789abcdef")!=std::string::npos||
+           item.id!="infinity-"+commit.substr(0,12))return reject("Versao ou commit divergente.");
+    }
+    std::ifstream marker(FileWorkspace::Join(FileWorkspace::Join(folder,"MenuPreview"),"infinity-preview.txt").c_str());
+    std::string line,extra;
+    if(!std::getline(marker,line)||line!="INFINITY360-XSDK-PREVIEW"||std::getline(marker,extra))
+        return reject("Marcador da dashboard invalido.");
+    std::ifstream atlas(FileWorkspace::Join(folder,"home.tga").c_str(),std::ios::binary);
+    unsigned char header[18];
+    if(!atlas.read(reinterpret_cast<char*>(header),18)||header[1]!=0||header[2]!=10||header[16]!=32)
+        return reject("Atlas TGA invalido.");
+    return true;
+}
+struct CompareOutput {
+    std::ifstream input;
+    StoreSha256 sha;
+    unsigned long long limit,done,base,total;
+    const Progress& progress;
+};
+size_t compareChunk(void* opaque,mz_uint64 offset,const void* raw,size_t n){
+    auto& out=*static_cast<CompareOutput*>(opaque);
+    if(offset!=out.done||n>out.limit-out.done)return 0;
+    const auto* bytes=static_cast<const unsigned char*>(raw);
+    unsigned char buffer[16384];
+    size_t pos=0;
+    while(pos<n){
+        const size_t take=std::min(sizeof buffer,n-pos);
+        if(!out.input.read(reinterpret_cast<char*>(buffer),take)||std::memcmp(buffer,bytes+pos,take)!=0)return 0;
+        out.sha.Update(buffer,take);pos+=take;
+    }
+    out.done+=n;
+    return out.progress(out.base+out.done,out.total)?n:0;
+}
+bool compareInstalled(Archive& archive,const FileWorkspace& ws,const std::string& folder,const Node& node,
+    unsigned long long base,unsigned long long total,const Progress& progress,std::string& hash){
+    const auto path=FileWorkspace::Join(folder,node.name);
+    if(!ws.CanReadPersonalFile(path))return false;
+    CompareOutput out{std::ifstream(path.c_str(),std::ios::binary|std::ios::ate),StoreSha256(),node.size,0,base,total,progress};
+    if(!out.input||out.input.tellg()<0||static_cast<unsigned long long>(out.input.tellg())!=node.size)return false;
+    out.input.seekg(0);
+    if(!mz_zip_reader_extract_to_callback(&archive.zip,node.index,compareChunk,&out,0)||out.done!=node.size||
+       out.input.peek()!=std::char_traits<char>::eof())return false;
+    hash=out.sha.Finish();return true;
+}
 int exclusive(const std::string& path){
     int flags=O_WRONLY|O_CREAT|O_EXCL;
 #ifndef __XSDK__
@@ -168,18 +246,16 @@ bool StoreInstallPackage(const FileWorkspace& ws,const StoreItem& item,const std
     error.clear();
     auto reject=[&](const char* reason){error=reason;return false;};
     const bool dashboard=item.category=="dashboard";
-    if(dashboard){
-        StoreItem approved{};
-        if(!DashboardUpdate::Enabled(root)||!DashboardUpdate::Read(root,approved)||approved.id!=item.id||approved.sha256!=item.sha256||approved.bytes!=item.bytes||approved.version!=item.version)
-            return reject("Manifesto de atualizacao ausente, alterado ou nao autorizado.");
-    }
+    if(!progress)return reject("Operacao sem callback de progresso.");
+    if(dashboard&&!DashboardUpdate::MatchesApproval(root,item))
+        return reject("Manifesto de atualizacao ausente, alterado ou nao autorizado.");
     const std::string folder=StoreInstallPath::Folder(root,item);
     if(folder.empty()||item.bytes<4||item.bytes>MaxPackage||item.rights.empty()||
        item.sha256.size()!=64||item.sha256.find_first_not_of("0123456789abcdef")!=std::string::npos)
         return reject("Pacote autorizado invalido.");
     const auto personal=StoreStorage::Personal(root,item.storage);
-    const auto source=FileWorkspace::Join(FileWorkspace::Join(personal,"Store"),item.id+".pkg");
-    if(!ws.CanReadPersonalFile(source))return reject("Pacote local indisponivel.");
+    const auto source=dashboard?DashboardUpdate::PackagePath(ws,root,item):FileWorkspace::Join(FileWorkspace::Join(personal,"Store"),item.id+".pkg");
+    if(source.empty()||!ws.CanReadPersonalFile(source))return reject("Pacote local indisponivel.");
     Reader r{std::ifstream(source.c_str(),std::ios::binary|std::ios::ate),item.bytes};
     if(!r.input||r.input.tellg()<0||static_cast<unsigned long long>(r.input.tellg())!=item.bytes)return reject("Tamanho divergente.");
     char magic[4];if(readAt(&r,0,magic,4)!=4)return reject("Pacote ilegivel.");
@@ -192,18 +268,7 @@ bool StoreInstallPackage(const FileWorkspace& ws,const StoreItem& item,const std
     if(!progress(0,1)||!a.Open(r))return reject("ZIP invalido ou limite de memoria.");
     std::map<std::string,Node> nodes;unsigned long long expanded=0,xexSize=0;
     if(!plan(a,nodes,expanded,xexSize,StoreLaunchAlias::Entry(item)))return reject("ZIP recusado: caminhos, duplicatas, tamanho ou executavel principal.");
-    if(dashboard){
-        const auto required=[&](const char* key,unsigned long long min,unsigned long long max){auto it=nodes.find(key);return it!=nodes.end()&&!it->second.directory&&it->second.size>=min&&it->second.size<=max;};
-        if(expanded>128ULL*1024*1024||!required("home.tga",18,8*1024*1024)||!required("cacert.pem",1024,1024*1024)||!required("menupreview/infinity-preview.txt",24,64))return reject("Recursos obrigatorios da dashboard ausentes.");
-        for(const auto& entry:nodes){const auto& key=entry.first;
-            if(key=="version.txt"||key=="build-commit.txt"){
-                if(!required(key.c_str(),1,key=="version.txt"?17:41))return reject("Metadado da build invalido.");
-                continue;
-            }
-            if(key=="default.xex"||key=="home.tga"||key=="cacert.pem"||key=="leia-me.txt"||key=="menupreview"||key=="menupreview/infinity-preview.txt"||key=="menupreview/userfiles"||key=="licenses"||key.compare(0,9,"licenses/")==0)continue;
-            return reject("Arquivo inesperado no pacote de atualizacao.");
-        }
-    }
+    if(dashboard&&!dashboardPlan(nodes,expanded,error))return false;
     const unsigned long long total=item.bytes*2+expanded;
     if(!digest(r,item,progress,0,total))return reject("SHA-256 divergente ou cancelado.");
     const auto capacity=StorageInfo::Read(personal);
@@ -235,26 +300,12 @@ bool StoreInstallPackage(const FileWorkspace& ws,const StoreItem& item,const std
         done+=node.size;
     }
     if(!digest(r,item,progress,done,total))return fail("Pacote alterado durante extracao ou cancelado.");
-    {std::ifstream xex(FileWorkspace::Join(stage,"default.xex").c_str(),std::ios::binary);
-     if(!XexLaunchCheck::Header(xex))return fail("default.xex invalido.");}
     if(dashboard){
-        XboxExecutionInfo info{};
-        if(!ContentCatalog::ReadExecutionInfo(FileWorkspace::Join(stage,"default.xex"),info)||info.titleId!=0x494E4633u)return fail("Title ID da dashboard divergente.");
-        // Optional for legacy packages; new packages must match the advertised manifest.
-        if(nodes.count("version.txt")!=nodes.count("build-commit.txt"))return fail("Metadados incompletos.");
-        if(nodes.count("version.txt")){
-            std::ifstream v(FileWorkspace::Join(stage,nodes.at("version.txt").name).c_str());
-            std::ifstream c(FileWorkspace::Join(stage,nodes.at("build-commit.txt").name).c_str());
-            std::string version,commit,extra;
-            if(!std::getline(v,version)||std::getline(v,extra)||version!=item.version||
-               !std::getline(c,commit)||std::getline(c,extra)||commit.size()!=40||
-               commit.find_first_not_of("0123456789abcdef")!=std::string::npos||
-               item.id!="infinity-"+commit.substr(0,12))return fail("Versao ou commit divergente.");
-        }
-        std::ifstream marker(FileWorkspace::Join(FileWorkspace::Join(stage,"MenuPreview"),"infinity-preview.txt").c_str());std::string line,extra;
-        if(!std::getline(marker,line)||line!="INFINITY360-XSDK-PREVIEW"||std::getline(marker,extra))return fail("Marcador da dashboard invalido.");
-        std::ifstream atlas(FileWorkspace::Join(stage,"home.tga").c_str(),std::ios::binary);unsigned char header[18];
-        if(!atlas.read(reinterpret_cast<char*>(header),18)||header[1]!=0||header[2]!=10||header[16]!=32)return fail("Atlas TGA invalido.");
+        std::string reason;
+        if(!dashboardIdentity(stage,item,nodes,false,reason))return fail(reason.c_str());
+    }else{
+        std::ifstream xex(FileWorkspace::Join(stage,"default.xex").c_str(),std::ios::binary);
+        if(!XexLaunchCheck::Header(xex))return fail("default.xex invalido.");
     }
     if(dashboard){
         // The old dashboard remains untouched. Copy only the known current
@@ -270,7 +321,10 @@ bool StoreInstallPackage(const FileWorkspace& ws,const StoreItem& item,const std
             made.push_back(FileWorkspace::Join(candidateProfile,name));
         }
         made.push_back(FileWorkspace::Join(backup,"backup-complete.dat"));
-        if(!infinity::backupDashboardProfile(root,backup)||
+        const std::string session=FileWorkspace::Join(candidateProfile,"enable-continuous-session.txt");
+        made.push_back(session);
+        if(!infinity::preserveDashboardSession(root,candidateProfile)||
+           !infinity::backupDashboardProfile(root,backup)||
            !infinity::seedStagedDashboardProfile(backup,candidateProfile))
             return fail("Backup ou migracao de preferencias falhou; versao atual preservada.");
         if(!progress(total,total))return fail("Atualizacao cancelada apos backup.");
@@ -283,6 +337,7 @@ bool StoreInstallPackage(const FileWorkspace& ws,const StoreItem& item,const std
     const bool saved=write(fd,data.data(),data.size())==static_cast<ssize_t>(data.size());
     const bool synced=fsync(fd)==0;const bool closed=close(fd)==0;
     if(!saved||!synced||!closed)return fail("Falha ao gravar registro.");
+    if(dashboard&&!DashboardUpdate::MatchesApproval(root,item))return fail("Manifesto alterado antes da publicacao.");
     if(!ws.PublishDiscStage(parent,stage,item.id))return fail("Falha ao publicar sem sobrescrever.");
     return true;
 }
@@ -309,4 +364,70 @@ bool StoreInstallManaged(const FileWorkspace& ws,const StoreItem& item,const std
         else error+=" | Backup preservado em StoreBackups; restauracao manual.";
     }
     return false;
+}
+
+bool StoreVerifyDashboardCandidate(const FileWorkspace& ws,const StoreItem& item,const std::string& root,
+    const std::string& runningVersion,const Progress& progress,DashboardLaunchTicket& ticket,std::string& error){
+    ticket={};error.clear();
+    auto reject=[&](const char* why){error=why;return false;};
+    if(!progress||!DashboardUpdate::Approved(root,item,runningVersion))return reject("Manifesto ou versao nao autorizada.");
+    const auto folder=StoreInstallPath::Folder(root,item);
+    const auto personal=StoreStorage::Personal(root,item.storage);
+    if(folder.empty()||personal.empty()||!ws.CanBrowse(folder))return reject("Candidata indisponivel.");
+    const auto source=DashboardUpdate::PackagePath(ws,root,item);
+    if(source.empty()||!ws.CanReadPersonalFile(source))return reject("Mantenha o pacote ZIP original para verificar a candidata.");
+    Reader reader{std::ifstream(source.c_str(),std::ios::binary|std::ios::ate),item.bytes};
+    if(!reader.input||reader.input.tellg()<0||static_cast<unsigned long long>(reader.input.tellg())!=item.bytes)
+        return reject("Tamanho do pacote divergente.");
+    // Authenticate the local approval's SHA-256 before opening the archive.
+    if(!digest(reader,item,[&](unsigned long long done,unsigned long long){return progress(done,item.bytes*2+128ULL*1024*1024);},0,item.bytes))return reject("SHA-256 do pacote divergente ou cancelado.");
+    Archive archive;
+    std::map<std::string,Node> nodes;unsigned long long expanded=0,xexSize=0;
+    if(!archive.Open(reader)||!plan(archive,nodes,expanded,xexSize,"default.xex")||
+       !dashboardPlan(nodes,expanded,error))return reject("Estrutura do pacote de atualizacao invalida.");
+    if(!nodes.count("version.txt")||!nodes.count("build-commit.txt"))
+        return reject("Pacote antigo sem identidade de build; abertura direta recusada.");
+    const auto receipt=FileWorkspace::Join(folder,"infinity-install.txt");
+    std::string recorded;
+    if(!ws.CanReadPersonalFile(receipt)||!infinity::PreferenceBackupDetail::readFile(receipt,128,recorded)||
+       recorded!=item.sha256+"\t"+std::to_string(xexSize)+"\n")
+        return reject("Registro de instalacao divergente.");
+    const auto backup=FileWorkspace::Join(folder,"PreferenceBackup");
+    if(!ws.CanBrowse(backup)||!infinity::completedPreferenceBackup(backup,infinity::dashboardPreferenceNames()))
+        return reject("Backup de preferencias ausente ou corrompido.");
+    const auto total=item.bytes*2+expanded;
+    unsigned long long done=item.bytes;
+    std::string xexHash;
+    for(const auto& entry:nodes){
+        const auto& node=entry.second;
+        if(node.directory)continue;
+        std::string hash;
+        if(!compareInstalled(archive,ws,folder,node,done,total,progress,hash))
+            return reject("Arquivo instalado divergente ou verificacao cancelada.");
+        done+=node.size;
+        if(entry.first=="default.xex")xexHash=hash;
+    }
+    // Check the package again after every decompressed byte has been compared.
+    if(!digest(reader,item,progress,item.bytes+expanded,total)||!DashboardUpdate::Approved(root,item,runningVersion))
+        return reject("Pacote ou manifesto alterado durante verificacao.");
+    if(!dashboardIdentity(folder,item,nodes,true,error)||xexHash.size()!=64)return false;
+    ticket.path=FileWorkspace::Join(folder,"default.xex");ticket.bytes=xexSize;ticket.sha256=xexHash;
+    return true;
+}
+
+bool StoreConfirmDashboardCandidate(const FileWorkspace& ws,const StoreItem& item,const std::string& root,
+    const std::string& runningVersion,const DashboardLaunchTicket& ticket,const Progress& progress,std::string& error){
+    error.clear();
+    const auto folder=StoreInstallPath::Folder(root,item);
+    if(!progress||folder.empty()||!DashboardUpdate::Approved(root,item,runningVersion)||
+       ticket.path!=FileWorkspace::Join(folder,"default.xex")||ticket.bytes<4096||
+       ticket.bytes>128ULL*1024*1024||ticket.sha256.size()!=64||
+       !ws.CanReadPersonalFile(ticket.path)){error="Identidade da candidata ou permissao alterada.";return false;}
+    Reader input{std::ifstream(ticket.path.c_str(),std::ios::binary|std::ios::ate),ticket.bytes};
+    StoreItem expected;expected.bytes=ticket.bytes;expected.sha256=ticket.sha256;
+    if(!input.input||input.input.tellg()<0||static_cast<unsigned long long>(input.input.tellg())!=ticket.bytes||
+       !digest(input,expected,progress,0,ticket.bytes)||!DashboardUpdate::Approved(root,item,runningVersion)){
+        error="Executavel alterado ou verificacao cancelada.";return false;
+    }
+    return true;
 }

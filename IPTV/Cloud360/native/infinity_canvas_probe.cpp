@@ -670,6 +670,59 @@ int main(){
                 menu.DiscInstallResult(success?(god?"GOD verificado na biblioteca de "+disc.mount:"DVD extraido e verificado em "+disc.mount):error,success);
                 if(videoFailed){ok=false;break;}
             }
+#ifdef INFINITY_STORE_ZIP
+            if(menu.TakeDashboardLaunch(pending)){
+                menu.StopFtp();
+                // This is the only self-title handoff. Never route a candidate
+                // through the generic game-launch path or change autoboot.
+                const auto consentPad=InfinityPad::Shared().Generation();
+                FileWorkspace workspace(dir);
+                DashboardLaunchTicket ticket;
+                std::string error;
+                bool videoFailed=false;
+                auto last=std::chrono::steady_clock::now()-std::chrono::seconds(1);
+                const auto stillAuthorized=[&](){
+                    INPUT_STATE state{};
+                    return InfinityPad::Read(&state)==ERROR_SUCCESS&&
+                        InfinityPad::Shared().Generation()==consentPad&&
+                        !(state.gamepad.buttons&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK))&&
+                        !xsdk_system_ui_open()&&!XamIsUIActive()&&!menu.TransferRunning();
+                };
+                const auto verifyProgress=[&](unsigned long long done,unsigned long long total){
+                    if(!stillAuthorized())return false;
+                    const auto now=std::chrono::steady_clock::now();
+                    if(done!=total&&now-last<std::chrono::milliseconds(200))return true;
+                    last=now;canvas.Background();
+                    canvas.Text(48,100,"INFINITY | Verificar candidata",36,WHITE,1180);
+                    canvas.Text(48,210,pending.name,28,WHITE,1180);
+                    canvas.Text(48,300,StorageInfo::FormatBytes(done)+" / "+StorageInfo::FormatBytes(total),24,MUTED,1180);
+                    canvas.Box(48,370,1180,22,0xff28413au,5);
+                    if(total)canvas.Box(48,370,static_cast<int>(1180.0*std::min(done,total)/total),22,LIME,5);
+                    canvas.Text(48,560,"B Cancelar | Versao anterior e boot preservados",22,LIME,1180);
+                    if(!p.Show(canvas,true)){videoFailed=true;return false;}return true;
+                };
+                if(!launchEnabled)error="Habilite Abrir XEX nos Recursos e reinicie a dash.";
+                else if(!stillAuthorized())error="Controle ou estado do sistema mudou.";
+                else if(StoreVerifyDashboardCandidate(workspace,pending,dir,INFINITY360_VERSION,verifyProgress,ticket,error)){
+                    if(!p.Close()){ok=false;break;}
+                    const auto finalProgress=[&](unsigned long long,unsigned long long){return stillAuthorized();};
+                    if(StoreConfirmDashboardCandidate(workspace,pending,dir,INFINITY360_VERSION,ticket,finalProgress,error)){
+                        const std::string path=XsdkPaths::Normalize(ticket.path);
+                        if(!path.empty()&&stillAuthorized()){
+                            xsdk_log_write("Verified dashboard candidate launch");
+                            (void)xsdk_launch(path.c_str(),nullptr,0);
+                            error="O console recusou a candidata. Versao anterior intacta.";
+                        }else error="Caminho ou controle alterado antes da abertura.";
+                    }
+                    p=Presenter{};
+                    if(!p.Open()){p.Close();ok=false;break;}
+                }
+                menu.DashboardLaunchResult(error.empty()?"Abertura cancelada.":error);
+                navigation.Suppress();dirty=true;
+                if(videoFailed){ok=false;break;}
+                break;
+            }
+#endif
             const bool dashboardUpdate=menu.TakeDashboardUpdate(pending);
             if(dashboardUpdate||menu.TakeStoreInstallRequest(pending)){
                 menu.StopFtp();
@@ -698,7 +751,7 @@ int main(){
 #else
                 const bool success=StoreInstallXex(workspace,pending,dir,progress,error);
 #endif
-                if(dashboardUpdate)menu.DashboardUpdateResult(success?"Candidata e backup instalados. Inicie default.xex externamente.":error,success);
+                if(dashboardUpdate)menu.DashboardUpdateResult(success?"Candidata instalada e backup salvo. A verifica e abre a nova versao.":error,success);
                 else menu.StoreInstallResult(success?"Pacote instalado. Abra Apps, Homebrew ou Emuladores.":error,success);
                 if(videoFailed){ok=false;break;}
             }

@@ -503,6 +503,44 @@ int main(int argc,char** argv) {
     assert(argc==2);
     namespace fs=std::filesystem;
     const auto root=fs::temp_directory_path()/("aurorax-home-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+#ifdef INFINITY_STORE_ZIP
+    {
+        // Exercise the actual update screen; approval is local, a second press
+        // is required, and installation consent cannot turn into launch consent.
+        const auto p=root/"UpdateUI",store=p/"UserFiles/Store";
+        fs::create_directories(store);
+        const std::string id="infinity-0123456789ab",hash(64,'a');
+        const auto target=p/"UserFiles/DashboardVersions"/id;
+        std::ofstream(p/"infinity360-update.tsv")<<id<<"\t9.9.9\t4096\t"<<hash<<"\n";
+        std::ofstream(p/"enable-dashboard-update.txt")<<"ENABLE-DASHBOARD-UPDATE\n";
+        std::ofstream(store/"Infinity360-Update-XSDK-9.9.9.pkg",std::ios::binary)<<std::string(4096,'p');
+        LegacyFixtureHome app(p.string()+"/",{});app.Load();
+        for(auto k:{ConsoleHome::Right,ConsoleHome::Down,ConsoleHome::Right,ConsoleHome::Accept})app.Press(k);
+        for(int i=0;i<7;++i)app.Press(ConsoleHome::Right);
+        app.Press(ConsoleHome::Accept);app.Press(ConsoleHome::Search);
+        StoreItem item;
+        assert(!app.RemoteAllowed(ConsoleHome::Accept));
+        app.Press(ConsoleHome::Accept);assert(!app.TakeDashboardUpdate(item));
+        app.ControllerChanged();
+        app.Press(ConsoleHome::Accept);assert(!app.TakeDashboardUpdate(item));
+        app.Press(ConsoleHome::Accept);assert(app.TakeDashboardUpdate(item)&&item.id==id);
+        app.Press(ConsoleHome::Accept);
+        fs::create_directories(target);
+        std::string raw(8192,'\0');raw.replace(0,4,"XEX2");
+        raw[10]=16;raw[19]=32;
+        std::ofstream(target/"default.xex",std::ios::binary).write(raw.data(),raw.size());
+        std::ofstream(target/"infinity-install.txt")<<hash<<"\t8192\n";
+        app.Press(ConsoleHome::Accept);assert(!app.TakeDashboardLaunch(item)&&!app.TakeDashboardUpdate(item));
+        app.Press(ConsoleHome::Accept);assert(!app.TakeDashboardLaunch(item));
+        app.Press(ConsoleHome::Accept);assert(app.TakeDashboardLaunch(item)&&item.id==id);
+        app.Press(ConsoleHome::Accept);app.Press(ConsoleHome::Back);
+        assert(!app.TakeDashboardLaunch(item));
+        app.Press(ConsoleHome::Accept);app.ControllerChanged();app.Press(ConsoleHome::Accept);
+        assert(!app.TakeDashboardLaunch(item));
+        fs::remove(p/"enable-dashboard-update.txt");
+        app.Press(ConsoleHome::Accept);assert(!app.TakeDashboardLaunch(item));
+    }
+#endif
     {
         PadReport report;
         using Sample=ConsoleHome::PadSample;
@@ -2231,3 +2269,4 @@ int main(int argc,char** argv) {
     {std::ifstream in(storeRoot/"infinity360-events.log");std::string log((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());assert(log.find("Pedido da loja salvo")!=std::string::npos);}
     fs::remove_all(root);
 }
+

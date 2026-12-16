@@ -62,4 +62,17 @@ inline bool seedStagedDashboardProfile(const std::string& backup,const std::stri
         if(!writeNew(join(stage,entries[i].file.name),data[i]))return false;
     return true;
 }
+// Session duration is a non-privileged setting. Preserve only an already
+// enabled continuous session, never copy another enable-* marker.
+inline bool preserveDashboardSession(const std::string& source,const std::string& stage){
+    using namespace PreferenceBackupDetail;
+    if(!directory(source)||!directory(stage)||source==stage)return false;
+    const auto path=join(source,"enable-continuous-session.txt");
+    const int state=DashboardProfileDetail::regularState(path);
+    if(state==0)return true;
+    std::string bytes;
+    if(state<0||!readFile(path,64,bytes))return false;
+    if(bytes!="ENABLE-CONTINUOUS-SESSION\n"&&bytes!="ENABLE-CONTINUOUS-SESSION")return true;
+    return writeNew(join(stage,"enable-continuous-session.txt"),"ENABLE-CONTINUOUS-SESSION\n");
+}
 }

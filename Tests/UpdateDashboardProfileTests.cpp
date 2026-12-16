@@ -16,6 +16,12 @@ int main(){
     put(source/"enable-file-writes.txt","ENABLE-FILE-WRITES");
     put(source/"credentials.txt","not exported");
     put(stage/"infinity-preview.txt","marker");
+    check(preserveDashboardSession(source.string(),stage.string()));
+    check(!fs::exists(stage/"enable-continuous-session.txt"));
+    put(source/"enable-continuous-session.txt","ENABLE-CONTINUOUS-SESSION\n");
+    check(preserveDashboardSession(source.string(),stage.string()));
+    check(get(stage/"enable-continuous-session.txt")=="ENABLE-CONTINUOUS-SESSION\n");
+    check(!preserveDashboardSession(source.string(),stage.string()));
     check(backupDashboardProfile(source.string(),backup.string()));
     check(completedPreferenceBackup(backup.string(),dashboardPreferenceNames()));
     check(seedStagedDashboardProfile(backup.string(),stage.string()));

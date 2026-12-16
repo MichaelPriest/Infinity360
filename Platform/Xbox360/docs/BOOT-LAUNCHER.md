@@ -60,8 +60,7 @@ mapping is verified. Any conflicting mapping stops launch. The native launcher
 is experimental; checksum integrity does not establish executable authenticity.
 Candidate confirmation requires the actual independently resolved executable
 path and successful startup checks. Version-only confirmation is not exposed
-by the launcher. The native dashboard still requires manual launch from an
-external manager; this release does not modify launch.ini or enable autoboot.
+by the launcher. The old 0.3.97 native dashboard requires manual launch from an external manager; it does not modify launch.ini or enable autoboot.
 
 
 The unified FFmpeg build now also emits
@@ -73,3 +72,29 @@ commit with the trusted release; enable the update manually only after
 verification. The update contains the same executable as the unified
 distribution but intentionally omits permission markers and optional
 runtime files. The matching LGPL source and relink archive remain separate.
+
+
+## Explicit candidate handoff (0.3.98 source)
+
+The update screen selects an available personal Store directory with LB/RB.
+Copy the release manifest to the running MenuPreview directory and place
+the original `Infinity360-Update-XSDK-<version>.pkg` (or the manifest ID
+plus .pkg) in the displayed Store directory. Verify its SHA-256 and commit
+against the trusted release. Enable local file writes, ZIP installation,
+dashboard update and XEX launch through the Resources screen, then reopen
+the dashboard.
+
+A twice-confirmed install publishes a different directory and retains the
+original package. A separate twice-confirmed opening verifies the approved
+ZIP before reading it, compares all immutable members byte-for-byte with
+their installed copies, verifies the receipt, XEX title ID, version and
+build commit, rehashes the archive, and rehashes the exact default.xex
+immediately before handing off to the native loader. No generic library
+self-launch exception is created. If the loader returns, the current
+presenter reopens. Controller changes, cancellation, an enabled system UI
+or a changed manifest fail closed. A continuous session already enabled
+in the current dashboard is preserved; write, launch and network grants
+are intentionally not copied. Other optional default resources remain
+available in the full distribution. No signed release trust or automatic
+boot selection is implied by a local SHA-256 manifest. Physical console
+validation of the handoff remains required.

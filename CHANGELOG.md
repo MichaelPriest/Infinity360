@@ -1,5 +1,13 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.98 Alpha — Abertura verificada da candidata (código-fonte)
+
+- A tela de atualização aceita o nome original da release ou o identificador do pacote. LB/RB seleciona a pasta local, HDD ou USB disponíveis; a origem e o destino aparecem na interface.
+- Instalação e abertura exigem confirmações independentes. Antes de abrir uma candidata, o XSDK compara os bytes de todos os membros do ZIP aprovado, valida recibo, versão, commit e Title ID e recalcula o SHA-256 do executável imediatamente antes de chamar o loader.
+- A atualização preserva uma sessão contínua já habilitada, sem copiar permissões de execução, escrita ou rede. A versão anterior e launch.ini permanecem intactos.
+- Abertura direta exige o recurso Abrir XEX; pacotes antigos sem identidade de build exigem abertura externa. A confirmação de boot gerenciado permanece experimental.
+- Testes rejeitam alteração de arquivos com tamanho idêntico, manifesto trocado, pacote corrompido e consentimento invalidado.
+
 ## V0.3.97 Alpha — Atualização e recuperação (código-fonte)
 
 - A instalação ZIP da dashboard prepara a candidata sem sobrescrever a versão anterior e copia as preferências conhecidas, com backup SHA-256 verificado. Arquivos de credenciais e marcadores de permissões não são copiados.
