@@ -15,6 +15,7 @@
 #include "ControllerButtons.h"
 #include "StoreSourceDirectory.h"
 #include "InfinityVersion.h"
+#include "UpdateCoordinator.h"
 #include "DiscIdentity.h"
 #include "ArtImport.h"
 #include "StoreStorage.h"
@@ -3498,6 +3499,10 @@ bool ConsoleHome::TakeArtRequest(unsigned& title,bool& cover,bool& remote){
 }
 void ConsoleHome::RefreshDashboardUpdate(){
     updateConfirm_=false;updateKnown_=DashboardUpdate::Read(dir_,updateItem_);
+    if(updateKnown_&&!infinity::newerVersion(updateItem_.version,INFINITY360_VERSION)){
+        updateKnown_=false;updateItem_=StoreItem();
+        notice_="Atualizacao recusada: versao igual, anterior ou invalida.";return;
+    }
     notice_=updateKnown_?"Manifesto local lido; confira SHA-256 da Release.":"Copie infinity360-update.tsv da Release para MenuPreview.";
 }
 bool ConsoleHome::TakeDashboardUpdate(StoreItem& item){
