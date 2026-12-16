@@ -4038,7 +4038,15 @@ void ConsoleHome::DrawThermal(HomeCanvas& c)const{
         if(definitive)c.SeriesTile(x,layout_?204:396,289,layout_?238:121,false,235);else panel(c,x,layout_?204:396,289,layout_?238:121,Panel,false);
         InfinityIcons::Draw(c,43,x+246,layout_?219:405,28,thermal_.available[i]?Lime:Muted);
         c.TextFit(x+12,layout_?219:405,c.Tr(labels[i]),19,Muted,220);
-        c.Text(x+12,layout_?264:432,thermal_.Celsius(i),definitive&&layout_?42:27,thermal_.available[i]?Lime:Muted,260);
+        if(definitive&&layout_){
+            // Fixed-point semicircle: no floating-point math or new SDK dependency.
+            const int cx=x+144,cy=318;
+            const unsigned filled=thermal_.available[i]?std::min(24u,unsigned(thermal_.raw[i])*24u/(125u*256u)):0u;
+            static const int arcX[]={-94,-93,-91,-87,-81,-75,-66,-57,-47,-36,-24,-12,0,12,24,36,47,57,66,75,81,87,91,93,94};
+            static const int arcY[]={0,-12,-24,-36,-47,-57,-66,-75,-81,-87,-91,-93,-94,-93,-91,-87,-81,-75,-66,-57,-47,-36,-24,-12,0};
+            for(unsigned k=0;k<25;++k)c.Box(cx+arcX[k]-5,cy+arcY[k]-5,10,10,thermal_.available[i]&&k<=filled?Lime:0xff43514bu,5);
+            c.CenterText(x+12,279,265,thermal_.Celsius(i),36,thermal_.available[i]?Lime:Muted);
+        }else c.Text(x+12,layout_?264:432,thermal_.Celsius(i),27,thermal_.available[i]?Lime:Muted,260);
         c.Text(x+12,layout_?351:471,"Min: "+thermalHistory_.Min(i),17,White,260);
         c.Text(x+12,layout_?390:493,"Max: "+thermalHistory_.Max(i),17,White,260);
     }
