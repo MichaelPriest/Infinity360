@@ -37,6 +37,19 @@ inline bool backupPreferences(const std::string& source,const std::string& desti
         if(!copy.empty()&&!check.read(&copy[0],copy.size()))return false;
         if(copy!=bytes)return false;
     }
-    return true;
+    const std::string marker=destination+"/backup-complete.dat";
+    const std::string token="INFINITY-BACKUP-1\n";
+    int fd=open(marker.c_str(),O_WRONLY|O_CREAT|O_EXCL,0600);
+    if(fd<0)return false;
+    const bool written=write(fd,token.data(),token.size())==static_cast<ssize_t>(token.size());
+    const bool synced=written&&fsync(fd)==0;
+    const bool closed=close(fd)==0;
+    return synced&&closed;
+}
+inline bool completedPreferenceBackup(const std::string& destination){
+    std::ifstream input((destination+"/backup-complete.dat").c_str(),std::ios::binary);
+    char bytes[19];
+    return input.read(bytes,18)&&std::string(bytes,18)=="INFINITY-BACKUP-1\n"&&
+        input.peek()==std::char_traits<char>::eof();
 }
 }
