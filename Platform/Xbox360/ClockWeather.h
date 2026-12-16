@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cmath>
 #include <array>
 namespace ClockWeather {
 constexpr int Auto=10000,MinOffset=-720,MaxOffset=840,Step=15;
