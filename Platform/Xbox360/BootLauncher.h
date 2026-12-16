@@ -1,6 +1,7 @@
 #pragma once
 #include "BootPlatformAdapter.h"
 #include "UpdatePackageStorage.h"
+#include "UpdateSnapshotSelector.h"
 namespace infinity {
 // Provision only from a trusted installer after the stable package has
 // been verified. Never infer the stable version from directory names.
@@ -44,5 +45,18 @@ inline bool confirmRegisteredDashboard(const std::string& personal,
        !readPackageSnapshot(snapshot,registry))return false;
     BootPlatformAdapter platform(personal,journal,registry,flush,verify,0);
     return platform.executableReady(runningVersion)&&platform.confirmRunning(runningVersion);
+}
+
+inline BootResult launchDiscoveredDashboard(const std::string& personal,
+    const std::string& journal,const std::string& snapshots,BootFlush flush,
+    BootVerifyExecutable verify,BootLaunchExecutable execute){
+    BootJournalEntry entry;
+    UpdatePackageRegistry registry;
+    if(personal.empty()||journal.empty()||!flush||!verify||!execute||
+       loadBootStorage(journal,entry)<0||
+       !discoverCompatibleSnapshot(snapshots,entry.state,registry))
+        return BootNoValidExecutable;
+    BootPlatformAdapter platform(personal,journal,registry,flush,verify,execute);
+    return platform.start();
 }
 }
