@@ -13,6 +13,7 @@ enum BootResult { BootLaunched, BootNoValidExecutable, BootPersistenceFailed, Bo
 inline BootResult runBootManager(BootRecovery state, BootPlatform& platform) {
     if (!validBootRecord(state)) return BootNoValidExecutable;
     if (!platform.executableReady(state.stable)) return BootNoValidExecutable;
+    if(state.candidate.empty())return platform.launch(state.stable)?BootLaunched:BootLaunchFailed;
     const BootAction action=state.begin();
     if (action==BootRecoveryRequired) return BootNoValidExecutable;
     if (action==BootCandidate && !platform.executableReady(state.candidate)) {
