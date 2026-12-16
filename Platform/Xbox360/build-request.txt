@@ -1,4 +1,4 @@
-INFINITY 360 — development validation
+INFINITY 360 development validation
 Requested: 2026-12-16
-Baseline: b22b1967b60aae06e131ea85c8554150bbe4d63c
-Validate weather numeric compatibility and unified XSDK FFmpeg distribution. Artifacts only; do not publish or modify main.
+Baseline: 3bc39a2dd43cc297ae9dd5b811360567c63b6943
+Validate native video telemetry compatibility. Artifacts only; do not publish or modify main.
