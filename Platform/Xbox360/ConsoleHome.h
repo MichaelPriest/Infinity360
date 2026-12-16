@@ -3,6 +3,7 @@
 #include "MenuNavigation.h"
 #include "PadReport.h"
 #include "HomeCanvas.h"
+#include "ThemeCatalog.h"
 #include "CloudTv.h"
 #include "TvRemoteProtocol.h"
 #include "Modules/Emulators/Ps1CoverIndex.h"
@@ -535,6 +536,7 @@ private:
     bool weatherPending_=false,weatherPanel_=false;
     int64_t lastWeatherAttempt_=0;
     void DrawWeatherPanel(HomeCanvas& c)const;
+    InfinityThemes::Catalog installedThemes_;
     unsigned theme_=0,safeArea_=0,idleMinutes_=0,language_=0;
     AppearanceSettings appearance_,appearanceDraft_;
     unsigned initialLayout_=1,layout_=1,layoutDraft_=1;
