@@ -141,6 +141,8 @@ jobs:
             ${{ runner.temp }}/Infinity360-${{ steps.version.outputs.version }}-Xbox360.zip
             ${{ runner.temp }}/Infinity360-${{ steps.version.outputs.version }}-Xbox360.zip.sha256
             ${{ runner.temp }}/Infinity360-IPTV-FFmpeg-${{ steps.version.outputs.version }}-candidate.zip
+            ${{ runner.temp }}/Infinity360-Update-XSDK-${{ steps.version.outputs.version }}.pkg
+            ${{ runner.temp }}/infinity360-update.tsv
           if-no-files-found: error
           retention-days: 14
       - name: Collect configure and linker diagnostics
@@ -211,7 +213,8 @@ jobs:
           sha256sum -c Infinity360-Remote-debug.apk.sha256
           unzip -t Infinity360-Remote-debug.apk
           python3 - <<'PY'
-          import os, zipfile
+          import os, zipfile, hashlib
+          from pathlib import Path
           v=os.environ["VERSION"]
           with zipfile.ZipFile(f"Infinity360-{v}-Xbox360.zip") as a, zipfile.ZipFile(f"Infinity360-IPTV-FFmpeg-{v}-candidate.zip") as b:
               assert a.testzip() is None and b.testzip() is None
@@ -221,7 +224,14 @@ jobs:
               assert any(n.startswith("sources/ffmpeg-") for n in b.namelist())
               assert "relink/commands.json" in b.namelist()
               assert "Licenses/FFmpeg-LGPL-2.1.txt" in a.namelist()
+          update=Path(f"Infinity360-Update-XSDK-{v}.pkg")
+          raw=update.read_bytes()
+          assert Path("infinity360-update.tsv").read_text().strip().split("\t")==["infinity-"+os.environ["GITHUB_SHA"][:12],v,str(len(raw)),hashlib.sha256(raw).hexdigest()]
+          with zipfile.ZipFile(update) as u, zipfile.ZipFile(f"Infinity360-{v}-Xbox360.zip") as a:
+              assert u.testzip() is None
+              assert all(u.read(n)==a.read(n) for n in ("default.xex","VERSION.txt","BUILD-COMMIT.txt","home.tga","cacert.pem"))
+              assert not any(n.startswith("MenuPreview/enable-") for n in u.namelist())
           PY
           tag="unified-v${VERSION}-${GITHUB_SHA:0:12}"
           if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$tag" "Infinity360-$VERSION-Xbox360.zip" "Infinity360-$VERSION-Xbox360.zip.sha256" "Infinity360-IPTV-FFmpeg-$VERSION-candidate.zip" Infinity360-Remote-debug.apk Infinity360-Remote-debug.apk.sha256 --target "$GITHUB_SHA" --title "INFINITY 360 V$VERSION — FFmpeg integrado" --prerelease --latest=false --notes "Instalação: ZIP Xbox360, extrair em pasta separada e executar default.xex. O ZIP candidate contém materiais LGPL correspondentes e diagnósticos, não é necessário para instalar. APK Android de teste (assinatura debug), inclui controle remoto, loja, downloads e FTP. Hardware ainda não homologado. Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh release create "$tag" "Infinity360-$VERSION-Xbox360.zip" "Infinity360-$VERSION-Xbox360.zip.sha256" "Infinity360-IPTV-FFmpeg-$VERSION-candidate.zip" "Infinity360-Update-XSDK-$VERSION.pkg" infinity360-update.tsv Infinity360-Remote-debug.apk Infinity360-Remote-debug.apk.sha256 --target "$GITHUB_SHA" --title "INFINITY 360 V$VERSION — FFmpeg integrado" --prerelease --latest=false --notes "Instalação: ZIP Xbox360, extrair em pasta separada e executar default.xex. O ZIP candidate contém materiais LGPL correspondentes e diagnósticos, não é necessário para instalar. Atualizacao manual pela dash: pacote .pkg e manifesto infinity360-update.tsv da mesma build. APK Android de teste (assinatura debug), inclui controle remoto, loja, downloads e FTP. Hardware ainda não homologado. Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

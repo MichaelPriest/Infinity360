@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from package_dashboard_update import build_dashboard_update
 
 TARGETS = ("cloud360_container_probe", "cloud360_av_probe", "infinity_menu_preview")
 FFLIBS = {"libavformat.a", "libavcodec.a", "libavutil.a"}
@@ -210,6 +211,10 @@ def main():
             assert z.read(f"MenuPreview/Scripts/Repository/{script}") == (preview/lua_repo_dir/script).read_bytes()
         assert "Licenses/FFmpeg-LGPL-2.1.txt" in z.namelist()
     install.with_name(install.name+".sha256").write_text(f"{digest(install)}  {install.name}\n")
+    commit=(stage/"bin"/"BUILD-COMMIT.txt").read_text().strip()
+    update, manifest=build_dashboard_update(install,version,commit)
+    print(update,digest(update))
+    print(manifest,digest(manifest))
     print(archive, digest(archive))
     print(install, digest(install))
 

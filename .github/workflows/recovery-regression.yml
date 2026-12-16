@@ -22,3 +22,5 @@ jobs:
             "/tmp/infinity-recovery/$name"
             echo "PASS: $name"
           done
+      - name: Verify unified update packaging
+        run: python3 Tests/UpdatePackagingTests.py

@@ -80,3 +80,33 @@ candidate_case(entries,"ok")
 candidate_case(entries,enabled=False)
 candidate_case(entries[:-3])
 candidate_case(entries+[("MenuPreview/enable-file-writes.txt",b"ENABLE-FILE-WRITES\n")])
+
+# End-to-end: the unified release generator's actual compressed output must
+# be accepted by the same native installer that reads the manifest.
+import random
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/"IPTV/Cloud360/tools"))
+from package_dashboard_update import build_dashboard_update
+with tempfile.TemporaryDirectory() as td:
+    root=pathlib.Path(td)
+    store=root/"UserFiles/Store";store.mkdir(parents=True)
+    (root/"enable-store-install.txt").write_text("ENABLE-STORE-INSTALL\n")
+    (root/"enable-dashboard-update.txt").write_text("ENABLE-DASHBOARD-UPDATE\n")
+    commit="0123456789abcdef0123456789abcdef01234567"
+    version="0.3.97"
+    current=bytearray(candidate)
+    current[4096:]=random.Random(360).randbytes(len(current)-4096)
+    full=root/"unified.zip"
+    with zipfile.ZipFile(full,"w") as archive:
+        for name,data in entries:
+            archive.writestr(name,current if name=="default.xex" else data)
+        archive.writestr("VERSION.txt",version+"\n")
+        archive.writestr("BUILD-COMMIT.txt",commit+"\n")
+        archive.writestr("Licenses/FFmpeg-LGPL-2.1.txt","fixture")
+        archive.writestr("MenuPreview/enable-file-writes.txt","ENABLE-FILE-WRITES\n")
+    package,manifest=build_dashboard_update(full,version,commit)
+    identity="infinity-"+commit[:12]
+    package.rename(store/(identity+".pkg"))
+    (store/"fixture.pkg").write_bytes(b"fixture")
+    (root/"aurorax-profile.txt").write_text("T\t1\n")
+    subprocess.run([probe,td,"0"*64,"ok","dashboard"],check=True)
+    assert (root/"UserFiles/DashboardVersions"/identity/"MenuPreview/aurorax-profile.txt").read_text()=="T\t1\n"

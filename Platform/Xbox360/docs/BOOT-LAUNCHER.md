@@ -62,3 +62,14 @@ Candidate confirmation requires the actual independently resolved executable
 path and successful startup checks. Version-only confirmation is not exposed
 by the launcher. The native dashboard still requires manual launch from an
 external manager; this release does not modify launch.ini or enable autoboot.
+
+
+The unified FFmpeg build now also emits
+`Infinity360-Update-XSDK-<version>.pkg` and `infinity360-update.tsv`
+from the same verified distribution. Copy the TSV to the running
+MenuPreview, rename the .pkg to the ID in the TSV plus .pkg,
+and place it in MenuPreview/UserFiles/Store. Compare the SHA-256 and
+commit with the trusted release; enable the update manually only after
+verification. The update contains the same executable as the unified
+distribution but intentionally omits permission markers and optional
+runtime files. The matching LGPL source and relink archive remain separate.
