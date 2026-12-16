@@ -3523,7 +3523,7 @@ void ConsoleHome::DrawDashboardUpdate(HomeCanvas& c) const{
         c.Text(48,405,store_.InstalledFolder(updateItem_)?"Pasta candidata presente. Inicie default.xex externamente.":"Pacote ainda nao instalado neste destino.",22,Lime,1170);
     }else c.Text(48,250,"Nenhum manifesto valido. Consulte a Release no GitHub.",24,White,1170);
     c.Text(48,490,"Requer escrita, instalador ZIP e enable-dashboard-update.txt.",20,Muted,1170);
-    c.Text(48,535,"Versao anterior preservada; retorno manual pelo gerenciador externo.",20,Muted,1170);
+    c.Text(48,535,"Preferencias copiadas; retorno manual pelo gerenciador externo.",20,Muted,1170);
     InfinityButtons::Strip(c,48,600,updateConfirm_?"A Confirmar | B Cancelar":"A Instalar candidata | Y Consultar | B Voltar",19,Lime,1170);
 }
 void ConsoleHome::PrepareCoverBatch(){

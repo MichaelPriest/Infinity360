@@ -50,6 +50,9 @@ def candidate_case(entries, expected="fail", enabled=True):
         store=root/"UserFiles/Store";store.mkdir(parents=True)
         (root/"enable-store-install.txt").write_text("ENABLE-STORE-INSTALL\n")
         if enabled:(root/"enable-dashboard-update.txt").write_text("ENABLE-DASHBOARD-UPDATE\n")
+        (root/"aurorax-profile.txt").write_text("T\t1\n")
+        (root/"aurorax-collections.txt.bak").write_text("Collection")
+        (root/"credentials.txt").write_text("private")
         identity="infinity-0123456789ab"
         (store/"fixture.pkg").write_bytes(b"fixture")
         package=store/(identity+".pkg")
@@ -58,7 +61,15 @@ def candidate_case(entries, expected="fail", enabled=True):
         raw=package.read_bytes()
         (root/"infinity360-update.tsv").write_text(f"{identity}\t0.2.5\t{len(raw)}\t{hashlib.sha256(raw).hexdigest()}\n")
         subprocess.run([probe,td,"0"*64,expected,"dashboard"],check=True)
-        assert (root/"UserFiles/DashboardVersions"/identity/"default.xex").exists()==(expected=="ok")
+        installed=root/"UserFiles/DashboardVersions"/identity
+        assert (installed/"default.xex").exists()==(expected=="ok")
+        assert (root/"aurorax-profile.txt").read_text()=="T\t1\n"
+        if expected=="ok":
+            assert (installed/"MenuPreview/aurorax-profile.txt").read_text()=="T\t1\n"
+            assert (installed/"MenuPreview/aurorax-collections.txt").read_text()=="Collection"
+            assert (installed/"PreferenceBackup/backup-complete.dat").is_file()
+            assert not (installed/"MenuPreview/credentials.txt").exists()
+            assert not (installed/"MenuPreview/enable-dashboard-update.txt").exists()
 candidate=bytearray(xex)
 struct.pack_into(">I",candidate,20,1)
 struct.pack_into(">II",candidate,24,0x00040006,64)

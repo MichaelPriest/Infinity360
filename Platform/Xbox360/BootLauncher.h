@@ -38,15 +38,6 @@ inline BootResult launchRegisteredDashboard(const std::string& personal,
     BootPlatformAdapter platform(personal,journal,registry,flush,verify,execute);
     return platform.start();
 }
-inline bool confirmRegisteredDashboard(const std::string& personal,
-    const std::string& journal,const std::string& snapshot,
-    const std::string& runningVersion,BootFlush flush,BootVerifyExecutable verify){
-    UpdatePackageRegistry registry;
-    if(personal.empty()||journal.empty()||!flush||!verify||
-       !readPackageSnapshot(snapshot,registry))return false;
-    BootPlatformAdapter platform(personal,journal,registry,flush,verify,0);
-    return platform.executableReady(runningVersion)&&platform.confirmRunning(runningVersion);
-}
 
 inline BootResult launchDiscoveredDashboard(const std::string& personal,
     const std::string& journal,const std::string& snapshots,BootFlush flush,
@@ -54,22 +45,28 @@ inline BootResult launchDiscoveredDashboard(const std::string& personal,
     BootJournalEntry entry;
     UpdatePackageRegistry registry;
     if(personal.empty()||journal.empty()||!flush||!verify||!execute||
-       loadBootStorage(journal,entry)<0||
-       !discoverCompatibleSnapshot(snapshots,entry.state,registry))
-        return BootNoValidExecutable;
+       loadBootStorage(journal,entry)<0)return BootNoValidExecutable;
+    const SnapshotStatus status=inspectPackageSnapshots(packageSnapshotPaths(snapshots),entry.state,registry);
+    if(status!=SnapshotReady&&status!=SnapshotCandidateMissing)return BootNoValidExecutable;
+    // BootManager verifies stable, durably discards a missing candidate,
+    // and launches stable. Conflicting mappings never get this fallback.
     BootPlatformAdapter platform(personal,journal,registry,flush,verify,execute);
-    return platform.start();
+    return runBootManager(entry.state,platform);
 }
-inline bool confirmDiscoveredDashboard(const std::string& storage,
-    const std::string& runningVersion,BootFlush flush,BootVerifyExecutable verify){
-    UpdatePersistentPaths paths;
+// Confirm only after actual startup checks, using the independently resolved
+// identity of the running executable. A version string alone is not proof.
+inline bool confirmDiscoveredAtPath(const std::string& personal,const std::string& journal,
+    const std::string& snapshots,const std::string& runningVersion,const std::string& actualExecutable,
+    BootFlush flush,BootVerifyExecutable verify){
     BootJournalEntry entry;
     UpdatePackageRegistry registry;
-    if(!flush||!verify||!managedUpdatePaths(storage,paths)||
-       loadBootStorage(paths.journal,entry)<0||
-       !entry.state.pending||entry.state.candidate!=runningVersion||
-       !discoverCompatibleSnapshot(paths.snapshots,entry.state,registry))return false;
-    BootPlatformAdapter platform(paths.personal,paths.journal,registry,flush,verify,0);
+    if(personal.empty()||journal.empty()||!flush||!verify||
+       loadBootStorage(journal,entry)<0||!entry.state.pending||
+       entry.state.candidate!=runningVersion||
+       !discoverCompatibleSnapshot(snapshots,entry.state,registry))return false;
+    const std::string expected=registeredExecutable(personal,registry,runningVersion);
+    if(expected.empty()||actualExecutable!=expected)return false;
+    BootPlatformAdapter platform(personal,journal,registry,flush,verify,0);
     return confirmBootManager(entry.state,runningVersion,platform);
 }
 inline BootResult launchPersistentDashboard(const std::string& storage,

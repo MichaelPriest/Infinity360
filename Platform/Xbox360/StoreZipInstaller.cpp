@@ -2,6 +2,7 @@
 #include "StoreInstallPath.h"
 #include "StoreLaunchAlias.h"
 #include "DashboardUpdate.h"
+#include "UpdateDashboardProfile.h"
 #include "ContentCatalog.h"
 #include "StorageInfo.h"
 #include "XexLaunchCheck.h"
@@ -206,7 +207,7 @@ bool StoreInstallPackage(const FileWorkspace& ws,const StoreItem& item,const std
     const unsigned long long total=item.bytes*2+expanded;
     if(!digest(r,item,progress,0,total))return reject("SHA-256 divergente ou cancelado.");
     const auto capacity=StorageInfo::Read(personal);
-    if(!capacity.available||capacity.writableBytes<expanded+nodes.size()*65536ULL+16ULL*1024*1024)
+    if(!capacity.available||capacity.writableBytes<expanded+nodes.size()*65536ULL+(dashboard?32ULL:16ULL)*1024*1024)
         return reject("Espaco livre insuficiente.");
     const std::string category=StoreInstallPath::Category(item),parent=FileWorkspace::Join(personal,category);
     if(!ws.CanWrite(parent)&&!ws.Create(personal,category))return reject("Categoria indisponivel.");
@@ -254,6 +255,25 @@ bool StoreInstallPackage(const FileWorkspace& ws,const StoreItem& item,const std
         if(!std::getline(marker,line)||line!="INFINITY360-XSDK-PREVIEW"||std::getline(marker,extra))return fail("Marcador da dashboard invalido.");
         std::ifstream atlas(FileWorkspace::Join(stage,"home.tga").c_str(),std::ios::binary);unsigned char header[18];
         if(!atlas.read(reinterpret_cast<char*>(header),18)||header[1]!=0||header[2]!=10||header[16]!=32)return fail("Atlas TGA invalido.");
+    }
+    if(dashboard){
+        // The old dashboard remains untouched. Copy only the known current
+        // profile schema into the fresh candidate and retain a sealed backup.
+        if(!progress(total,total))return fail("Atualizacao cancelada antes do backup.");
+        const std::string backup=FileWorkspace::Join(stage,"PreferenceBackup");
+        const std::string candidateProfile=FileWorkspace::Join(stage,"MenuPreview");
+        std::error_code ec;
+        if(!fs::create_directory(backup,ec)||ec)return fail("Nao foi possivel criar backup de preferencias.");
+        made.push_back(backup);
+        for(const auto& name:infinity::dashboardPreferenceNames()){
+            made.push_back(FileWorkspace::Join(backup,name));
+            made.push_back(FileWorkspace::Join(candidateProfile,name));
+        }
+        made.push_back(FileWorkspace::Join(backup,"backup-complete.dat"));
+        if(!infinity::backupDashboardProfile(root,backup)||
+           !infinity::seedStagedDashboardProfile(backup,candidateProfile))
+            return fail("Backup ou migracao de preferencias falhou; versao atual preservada.");
+        if(!progress(total,total))return fail("Atualizacao cancelada apos backup.");
     }
     const std::string receipt=FileWorkspace::Join(stage,"infinity-install.txt");
     int fd=exclusive(receipt);

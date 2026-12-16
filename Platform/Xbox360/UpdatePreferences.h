@@ -29,7 +29,7 @@ inline bool validPreferencePlan(const std::vector<PreferenceFile>& files,
         const PreferenceFile& f=files[i];
         if(!safePreferenceName(f.name)||f.bytes>1024UL*1024)return false;
         const std::string key=preferenceKey(f.name);
-        if(key=="launch.ini"||key=="default.xex"||key.find(".xex")!=std::string::npos)return false;
+        if(key=="launch.ini"||key=="backup-complete.dat"||key=="restore-complete.dat"||key=="default.xex"||key.find(".xex")!=std::string::npos)return false;
         bool approved=false;
         for(size_t j=0;j<allowed.size();++j)if(f.name==allowed[j])approved=true;
         if(!approved)return false;

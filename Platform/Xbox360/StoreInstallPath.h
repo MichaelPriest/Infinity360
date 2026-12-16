@@ -15,7 +15,8 @@ inline std::string Folder(const std::string& root,const StoreItem& item){
     if(category.empty()||item.id.empty()||item.id.size()>32||
        item.id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos)return "";
     const auto personal=StoreStorage::Personal(root,item.storage);
-    if(personal.empty()||(item.category=="dashboard"&&!item.storage.empty()))return "";
+    // Managed updates may explicitly target an XSDK persistent volume.
+    if(personal.empty())return "";
     return FileWorkspace::Join(FileWorkspace::Join(personal,category),item.id);
 }
 }

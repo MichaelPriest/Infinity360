@@ -1,5 +1,12 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.97 Alpha — Atualização e recuperação (código-fonte)
+
+- A instalação ZIP da dashboard prepara a candidata sem sobrescrever a versão anterior e copia as preferências conhecidas, com backup SHA-256 verificado. Arquivos de credenciais e marcadores de permissões não são copiados.
+- O inicializador experimental descarta uma candidata sem registro apenas após verificar a versão estável e persistir a reversão. Conflitos de identidade bloqueiam o boot.
+- Confirmação exige a identidade do executável em execução; o acionamento nativo automático ainda não está habilitado.
+- Regressões portáteis cobrem falhas de backup, corrupção e interrupções do registro. Compilação XEX e homologação em console físico continuam necessárias.
+
 ## V0.3.96 Alpha — Resumo do teste de controle
 
 - START alterna entre o desenho e o resumo de 13 botões e gatilhos. No resumo, Y mede o maior desvio de cada analógico em repouso e X inicia um novo teste.

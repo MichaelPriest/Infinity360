@@ -161,7 +161,7 @@ jobs:
               archive.writestr("LEIA-ME-SEGURANCA.txt", note)
               archive.writestr("SHA256SUMS.txt", "".join(
                   f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {title}\n"
-                  for title, path in outputs.items() if title == "default.xex"))
+                  for title, path in outputs.items() if title in ("default.xex", "RecoveryExperimental/default.xex")))
           with ZipFile(dest) as archive:
               assert archive.testzip() is None
               assert archive.read("default.xex")[:4] == b"XEX2"

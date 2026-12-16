@@ -2,7 +2,7 @@ name: INFINITY 360 portable regression
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/controle-recursos-xsdk]
     paths:
       - 'Source/**'
       - 'Engine/**'

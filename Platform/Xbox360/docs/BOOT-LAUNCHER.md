@@ -33,9 +33,32 @@ Test stable startup, candidate confirmation, candidate crash before main,
 power loss during journal write, missing USB, corrupted executable, failed
 launch, corrupted journals and configuration migration on real hardware.
  
-Status: portable orchestration only. Native XSDK callbacks, launcher build target,
-physical durability validation and recovery UI remain pending.
+Status: portable orchestration plus an experimental XSDK build target.
+Physical durability, executable trust, actual running path resolution and recovery UI remain pending.
 
 ## Experimental XSDK target
 
 Build explicitly with `cmake --build IPTV/Cloud360/native/build --target infinity_recovery_launcher` after configuring the XSDK toolchain. Keep this executable in a separate directory; do not replace the installed dashboard or configure autoboot. The launcher reads `game:/recovery-volume.txt`, containing exactly one of hdd, usb0, usb1, usb2 followed by LF. A trusted installer must provision a verified stable package and journal before use. The launcher does not initialize missing journals. Its XEX2 magic check is structural only, not signature verification. The fsync adapter and launch transition require physical console validation. A returned launch call is treated as failure. No GPU is initialized. Do not enable automatic startup until provisioning, candidate confirmation and power-loss recovery have been tested.
+
+
+## Candidate installation and preferences (0.3.97 source)
+
+The XSDK ZIP installer extracts to a new staging directory and validates the
+package before copying these existing preferences: profile (appearance,
+navigation, favorites, history), collections, library/package roots, disabled
+roots and scan depths. It uses a valid primary file or its .bak if absent.
+It does not copy passwords, playlists, plugins, permissions or enable flags.
+The candidate's MenuPreview receives exclusive copies and PreferenceBackup
+retains an independent INFINITY-BACKUP-2 manifest with SHA-256 of each file
+and the manifest body. An invalid or unreadable preference stops publication;
+the existing dashboard is not edited. The V1 marker alone is not restorable.
+The portable restore helper only creates a new directory. Manually inspect the
+backup and reconfigure omitted settings before using the candidate.
+
+A missing candidate mapping now permits a durable rollback when the stable
+mapping is verified. Any conflicting mapping stops launch. The native launcher
+is experimental; checksum integrity does not establish executable authenticity.
+Candidate confirmation requires the actual independently resolved executable
+path and successful startup checks. Version-only confirmation is not exposed
+by the launcher. The native dashboard still requires manual launch from an
+external manager; this release does not modify launch.ini or enable autoboot.

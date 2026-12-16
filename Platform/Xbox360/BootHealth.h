@@ -15,15 +15,8 @@ public:
 inline bool confirmCandidateAtPath(const std::string& storage,const std::string& running,
     const std::string& actualExecutable,BootFlush flush,BootVerifyExecutable verify){
     UpdatePersistentPaths paths;
-    BootJournalEntry entry;
-    UpdatePackageRegistry registry;
-    if(!managedUpdatePaths(storage,paths)||!flush||!verify||
-       loadBootStorage(paths.journal,entry)<0||!entry.state.pending||
-       entry.state.candidate!=running||
-       !discoverCompatibleSnapshot(paths.snapshots,entry.state,registry))return false;
-    const std::string expected=registeredExecutable(paths.personal,registry,running);
-    if(expected.empty()||expected!=actualExecutable)return false;
-    BootPlatformAdapter platform(paths.personal,paths.journal,registry,flush,verify,0);
-    return confirmBootManager(entry.state,running,platform);
+    if(!managedUpdatePaths(storage,paths))return false;
+    return confirmDiscoveredAtPath(paths.personal,paths.journal,paths.snapshots,
+        running,actualExecutable,flush,verify);
 }
 }

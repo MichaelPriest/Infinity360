@@ -698,7 +698,7 @@ int main(){
 #else
                 const bool success=StoreInstallXex(workspace,pending,dir,progress,error);
 #endif
-                if(dashboardUpdate)menu.DashboardUpdateResult(success?"Candidata instalada. Inicie default.xex por gerenciador externo.":error,success);
+                if(dashboardUpdate)menu.DashboardUpdateResult(success?"Candidata e backup instalados. Inicie default.xex externamente.":error,success);
                 else menu.StoreInstallResult(success?"Pacote instalado. Abra Apps, Homebrew ou Emuladores.":error,success);
                 if(videoFailed){ok=false;break;}
             }
