@@ -525,7 +525,10 @@ void HomeCanvas::SeriesTile(int x,int y,int w,int h,bool focused,unsigned opacit
     if(theme_==7){
         Translucent(x+1,y+1,w-2,h-2,0xff202b2cu,std::max(150u,appearance_.Opacity(opacity)),12);
         GlassOutline(x,y,w,h,0xff748484u,focused?105:45,12);
-        if(focused)SeriesFocus(x,y,w,h);
+        if(focused){
+            if(appearance_.animations)GlassOutline(x,y,w,h,0xffa8ff00u,35+focusAnimation_*45/100,12);
+            SeriesFocus(x,y,w,h);
+        }
         return;
     }
     // One tinted glass fill. A perimeter-only highlight replaces stacked grey fills.
@@ -549,14 +552,16 @@ void HomeCanvas::FinishScene(){
     if(!appearance_.animations||sceneAnimation_>=100)return;
     // Move the completed frame once, including screens with early returns.
     // Replicate the first scanline in the empty top margin.
-    const int rows=(100-sceneAnimation_)*12/100;
+    const unsigned remaining=100-sceneAnimation_;
+    const int rows=theme_==7?int(remaining*remaining*18/10000):int(remaining*12/100);
     if(!rows)return;
     std::memmove(frame_.data()+rows*Width,frame_.data(),(Height-rows)*Width*sizeof(unsigned));
     for(int y=1;y<rows;++y)std::copy_n(frame_.begin(),Width,frame_.begin()+y*Width);
 }
 void HomeCanvas::SceneAccent(){
     if(!appearance_.animations||sceneAnimation_>=100)return;
-    const int width=24+int(sceneAnimation_)*12;
+    const unsigned progress=theme_==7?100-(100-sceneAnimation_)*(100-sceneAnimation_)/100:sceneAnimation_;
+    const int width=24+int(progress)*12;
     Translucent(28,79,std::min(1224,width),2,0xffa8ff00u,(100-sceneAnimation_)*170/100);
 }
 void HomeCanvas::DimBackdrop(){
