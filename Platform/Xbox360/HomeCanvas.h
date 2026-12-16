@@ -15,7 +15,8 @@ public:
     void SetAppearance(const AppearanceSettings& appearance,const std::string& wallpaper);
     void ClearWallpaper(){wallpaperPath_.clear();wallpaperTried_=false;wallpaper_.clear();}
     bool WallpaperReady()const{return !wallpaper_.empty();}
-    enum { ThemeCount=8 };
+    enum { ThemeCount=8, DefinitiveTheme=7 };
+    bool IsDefinitive()const{return theme_==DefinitiveTheme;}
     void SetTheme(unsigned theme){theme_=theme<ThemeCount?theme:0;}
     void SetLanguage(unsigned language){language_=language<UiLanguage::Count?language:0;}
     const char* Tr(const char* key)const{return UiLanguage::Translate(language_,key);}
