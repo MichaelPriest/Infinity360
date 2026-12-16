@@ -12,6 +12,12 @@ int main(){
     check(!adapter.launch("0.3.96/other"));
     check(adapter.launch("0.3.96"));
     check(last=="Hdd:/Infinity360/versions/0.3.96/default.xex");
+    UpdatePackageRegistry registry;
+    registry["0.3.96"]="infinity-123456789abc";
+    BootPlatformAdapter registered("Hdd:/UserFiles","Hdd:/state",registry,0,verify,execute);
+    check(registered.launch("0.3.96"));
+    check(last=="Hdd:/UserFiles/DashboardVersions/infinity-123456789abc/default.xex");
+    check(!registered.launch("0.4.0"));
     BootRecovery s;s.stable="0.3.96";
     check(!adapter.persist(s));
     BootPlatformAdapter disabled("","",0,0,0);
