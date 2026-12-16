@@ -1,10 +1,13 @@
 #pragma once
 #include "BootManager.h"
+#include "UpdatePackageRegistry.h"
 namespace infinity {
 typedef bool (*BootVerifyExecutable)(const std::string&);
 typedef bool (*BootLaunchExecutable)(const std::string&);
 class BootPlatformAdapter : public BootPlatform {
     std::string installRoot, journalRoot;
+    UpdatePackageRegistry packages;
+    bool registeredMode;
     BootFlush flush;
     BootVerifyExecutable verify;
     BootLaunchExecutable execute;
@@ -12,10 +15,16 @@ public:
     BootPlatformAdapter(const std::string& install, const std::string& journal,
                         BootFlush sync, BootVerifyExecutable check,
                         BootLaunchExecutable launch)
-        : installRoot(install), journalRoot(journal), flush(sync),
+        : installRoot(install), journalRoot(journal), registeredMode(false), flush(sync),
           verify(check), execute(launch) {}
+    BootPlatformAdapter(const std::string& personal, const std::string& journal,
+                        const UpdatePackageRegistry& registry, BootFlush sync,
+                        BootVerifyExecutable check, BootLaunchExecutable launch)
+        : installRoot(personal), journalRoot(journal), packages(registry),
+          registeredMode(true), flush(sync), verify(check), execute(launch) {}
     std::string executablePath(const std::string& version) const {
         if (installRoot.empty() || !BootRecovery::validVersion(version)) return "";
+        if (registeredMode) return registeredExecutable(installRoot,packages,version);
         return installRoot+"/versions/"+version+"/default.xex";
     }
     bool executableReady(const std::string& version) {
