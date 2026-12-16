@@ -219,6 +219,7 @@ void ConsoleHome::Load() {
         const std::string file=line.substr(2);
         if(line[0]=='O' && validHomeOrder(file)) homeOrder_=file;
         if(line[0]=='U'&&ApprovedHome::ValidOrder(file))approvedShortcuts_=file;
+        if(line[0]=='T')HomeCanvas::ThemeFromId(file,theme_);
         if(line[0]=='T'&&file.size()==1&&file[0]>='0'&&static_cast<unsigned>(file[0]-'0')<HomeCanvas::ThemeCount)theme_=file[0]-'0';
         if(line[0]=='W')AppearanceSettings::Parse(file,appearance_);
         if(line[0]=='J')DashboardLayout::Parse(file,layout_);
@@ -297,6 +298,7 @@ bool ConsoleHome::SaveProfile() const {
     out<<"O\t"<<homeOrder_<<"\n";
     out<<"U\t"<<approvedShortcuts_<<"\n";
     out<<"T\t"<<theme_<<"\n";
+    out<<"T\t"<<HomeCanvas::ThemeId(theme_)<<"\n";
     out<<"W\t"<<appearance_.Encode()<<"\n";
     out<<"J\t"<<layout_<<"\n";
     out<<"M\t1\n";
