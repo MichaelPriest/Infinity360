@@ -213,3 +213,9 @@ add_custom_target(check_menu_sdk
   COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/../tools/check_menu_sdk.py" "${XSDK_ROOT}" ${menu_sdk_options}
   VERBATIM)
 add_dependencies(infinity_menu_preview check_menu_sdk)
+
+# Explicit experimental target; not installed as autoboot or default.xex.
+add_executable(infinity_recovery_launcher EXCLUDE_FROM_ALL infinity_recovery_launcher.cpp)
+target_include_directories(infinity_recovery_launcher PRIVATE "${INFINITY_ROOT}/Platform/Xbox360")
+set_target_properties(infinity_recovery_launcher PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+xsdk_add_xex(infinity_recovery_launcher TITLE_ID 0x494E4638 NAME "INFINITY Recovery EXP" VERSION ${INFINITY_VERSION}.0)
