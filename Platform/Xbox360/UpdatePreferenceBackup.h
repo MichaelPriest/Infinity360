@@ -48,8 +48,9 @@ inline bool backupPreferences(const std::string& source,const std::string& desti
 }
 inline bool completedPreferenceBackup(const std::string& destination){
     std::ifstream input((destination+"/backup-complete.dat").c_str(),std::ios::binary);
-    char bytes[19];
-    return input.read(bytes,18)&&std::string(bytes,18)=="INFINITY-BACKUP-1\n"&&
+    const std::string token="INFINITY-BACKUP-1\n";
+    char bytes[32];
+    return input.read(bytes,token.size())&&std::string(bytes,token.size())==token&&
         input.peek()==std::char_traits<char>::eof();
 }
 }
