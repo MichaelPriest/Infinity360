@@ -1,0 +1,24 @@
+name: Recovery regression
+on:
+  push:
+    branches: [feature/controle-recursos-xsdk]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run portable recovery tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/infinity-recovery
+          for source in Tests/Boot*Tests.cpp Tests/Update*Tests.cpp; do
+            name="$(basename "$source" .cpp)"
+            g++ -std=c++17 -Wall -Wextra -IPlatform/Xbox360 "$source" -o "/tmp/infinity-recovery/$name"
+            "/tmp/infinity-recovery/$name"
+            echo "PASS: $name"
+          done
