@@ -1,4 +1,4 @@
-INFINITY 360 V0.3.84 Alpha
-Requested: 2026-11-27
-Baseline: c3c8cc3fc759cb1329c054aaf66610536b47ab42
-Diagnostic build after Xenia input regression persisted with restored original controls. Add opt-in visible and bounded raw XAM / system UI / dispatch trace; retain release gates.
+INFINITY 360 V0.3.97 Alpha — development validation
+Requested: 2026-12-16
+Baseline: 19fc9b87a1c8d3039d9720b09a1fb930a0244b33
+Build the unified XSDK FFmpeg distribution, update package and isolated experimental recovery launcher on feature/controle-recursos-xsdk. Artifacts only; do not publish or modify main.

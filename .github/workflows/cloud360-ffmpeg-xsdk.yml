@@ -7,7 +7,7 @@ on:
         type: boolean
         default: true
   push:
-    branches: [main]
+    branches: [main, feature/controle-recursos-xsdk]
     paths: [Platform/Xbox360/build-request.txt]
 
 env:
@@ -108,6 +108,31 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/ffmpeg-diagnostics/cmake.log"
           cmake --build "$RUNNER_TEMP/av-native" --parallel 2 --target cloud360_container_probe cloud360_av_probe infinity_menu_preview \
             2>&1 | tee "$RUNNER_TEMP/ffmpeg-diagnostics/xex-link.log"
+      - name: Build isolated experimental recovery launcher (development only)
+        if: github.ref != 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          cmake --build "$RUNNER_TEMP/av-native" --parallel 2 --target infinity_recovery_launcher
+          python3 - <<'PY_RECOVERY'
+          import hashlib, os, zipfile
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])
+          exe=root/"av-native/infinity_recovery_launcher.xex"
+          raw=exe.read_bytes()
+          assert len(raw)>4096 and raw[:4]==b"XEX2"
+          with zipfile.ZipFile(root/"Infinity360-RecoveryExperimental.zip","w",zipfile.ZIP_DEFLATED) as z:
+              z.writestr("default.xex",raw)
+              z.write("Platform/Xbox360/docs/BOOT-LAUNCHER.md","README.md")
+              z.writestr("SHA256SUMS.txt",hashlib.sha256(raw).hexdigest()+"  default.xex\n")
+          PY_RECOVERY
+      - name: Upload isolated launcher for physical validation
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Infinity360-RecoveryExperimental
+          path: ${{ runner.temp }}/Infinity360-RecoveryExperimental.zip
+          if-no-files-found: error
+          retention-days: 14
       - name: Verify XEX2 headers and record hashes
         run: |
           python3 - <<'PY'
