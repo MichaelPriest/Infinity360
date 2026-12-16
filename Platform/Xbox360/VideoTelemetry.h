@@ -1,6 +1,5 @@
 #pragma once
 #include <cstdint>
-#include <cmath>
 #include <string>
 #ifdef __XSDK__
 #include "xsdk/kernel.h"
@@ -16,7 +15,7 @@ struct VideoTelemetry {
     static bool Dimensions(unsigned w,unsigned h){return w>=160&&h>=120&&w<=4096&&h<=2160;}
     static VideoTelemetry FromMode(unsigned w,unsigned h,float hz,unsigned interlace,unsigned wide,unsigned hd,unsigned standard){
         VideoTelemetry result;
-        if(!Dimensions(w,h)||!std::isfinite(hz)||hz<20.0f||hz>240.0f||interlace>1||wide>1||hd>1)return result;
+        if(!Dimensions(w,h)||!(hz>=20.0f&&hz<=240.0f)||interlace>1||wide>1||hd>1)return result;
         result.available=true;result.width=w;result.height=h;
         result.refreshMilliHz=static_cast<unsigned>(hz*1000.0f+0.5f);
         result.interlaced=interlace!=0;result.widescreen=wide!=0;result.hiDef=hd!=0;result.standard=standard;
