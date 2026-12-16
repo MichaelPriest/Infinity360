@@ -1,4 +1,4 @@
 INFINITY 360 development validation
 Requested: 2026-12-16
-Baseline: 44412221f3a54d67541266acf090151a247a8aa2
-Validate centralized XSDK math header compatibility across native targets. Artifacts only; do not publish or modify main.
+Baseline: 4f28af8953928313eed78b4310993f13e5d8e85b
+Validate Definitive theme renderer, theme manifests and unified XSDK FFmpeg distribution. Artifacts only; do not publish or modify main.
