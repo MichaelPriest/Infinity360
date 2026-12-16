@@ -24,4 +24,20 @@ inline bool selectCompatibleSnapshot(const std::vector<std::string>& paths,
     if(!found||encodePackageRegistry(merged).empty())return false;
     out.swap(merged);return true;
 }
+
+ // Fixed slots avoid unbounded directory enumeration on the console.
+inline std::vector<std::string> packageSnapshotPaths(const std::string& root){
+    std::vector<std::string> paths;
+    if(root.empty())return paths;
+    for(unsigned i=0;i<64;++i){
+        char name[32];
+        std::sprintf(name,"/packages-%02u.dat",i);
+        paths.push_back(root+name);
+    }
+    return paths;
+}
+inline bool discoverCompatibleSnapshot(const std::string& root,
+    const BootRecovery& state,UpdatePackageRegistry& out){
+    return selectCompatibleSnapshot(packageSnapshotPaths(root),state,out);
+}
 }
