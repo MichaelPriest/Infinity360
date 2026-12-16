@@ -21,6 +21,9 @@ struct Mock : BootPlatform {
     }
 };
 int main() {
+    BootRecovery stable;stable.stable="0.3.96";
+    Mock readOnly;readOnly.writable=false;
+    check(runBootManager(stable,readOnly)==BootLaunched&&readOnly.launched.back()=="0.3.96");
     BootRecovery s; s.stable="0.3.96"; check(s.stage("0.3.97"));
     Mock p;
     p.writable=false;
