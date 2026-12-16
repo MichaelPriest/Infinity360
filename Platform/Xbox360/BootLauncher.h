@@ -1,5 +1,6 @@
 #pragma once
 #include "BootPlatformAdapter.h"
+#include "UpdatePackageStorage.h"
 namespace infinity {
 // Provision only from a trusted installer after the stable package has
 // been verified. Never infer the stable version from directory names.
@@ -22,5 +23,26 @@ inline BootResult launchInstalledDashboard(const std::string& install,
     if (!flush || !verify || !execute) return BootNoValidExecutable;
     BootPlatformAdapter platform(install,journal,flush,verify,execute);
     return platform.start();
+}
+
+// The trusted caller supplies the same immutable snapshot to activation,
+// startup and confirmation. No fallback to unregistered paths.
+inline BootResult launchRegisteredDashboard(const std::string& personal,
+    const std::string& journal,const std::string& snapshot,BootFlush flush,
+    BootVerifyExecutable verify,BootLaunchExecutable execute){
+    UpdatePackageRegistry registry;
+    if(personal.empty()||journal.empty()||!flush||!verify||!execute||
+       !readPackageSnapshot(snapshot,registry))return BootNoValidExecutable;
+    BootPlatformAdapter platform(personal,journal,registry,flush,verify,execute);
+    return platform.start();
+}
+inline bool confirmRegisteredDashboard(const std::string& personal,
+    const std::string& journal,const std::string& snapshot,
+    const std::string& runningVersion,BootFlush flush,BootVerifyExecutable verify){
+    UpdatePackageRegistry registry;
+    if(personal.empty()||journal.empty()||!flush||!verify||
+       !readPackageSnapshot(snapshot,registry))return false;
+    BootPlatformAdapter platform(personal,journal,registry,flush,verify,0);
+    return platform.executableReady(runningVersion)&&platform.confirmRunning(runningVersion);
 }
 }
