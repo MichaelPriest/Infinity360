@@ -631,7 +631,7 @@ void CloudTv::DrawList(HomeCanvas& c,int64_t now) const {
     c.TextFit(48,602,countText(row_+1)+" / "+countText(total)+(groupFilter_.empty()?"":" | Grupo: "+groupFilter_),15,Soft,1150);
 }
 void CloudTv::DrawGuide(HomeCanvas& c,int64_t now) const {
-    c.Text(45,78,c.Tr("Guia de programação"),40,Ink,720);
+    c.Text(45,78,c.IsDefinitive()?"Infinity Media | EPG":c.Tr("Guia de programação"),40,Ink,720);
     const int left=310,w=920;
     const int64_t first=now-now%1800+int64_t(guideOffset_)*1800,end=first+5400;
     c.Text(49,162,c.Tr("Canal"),21,Lime,245);
@@ -750,12 +750,13 @@ void CloudTv::DrawSearch(HomeCanvas& c) const {
 void CloudTv::DrawModernList(HomeCanvas& c,int64_t now) const {
     const bool picking=tab_==TvSources;
     const size_t total=picking?sources_.size():rows_.size();
-    InfinityIcons::Draw(c,3,46,91,32,Ink);c.TextFit(91,76,"Cloud360 IPTV",38,Ink,695);
+    InfinityIcons::Draw(c,3,46,91,32,Ink);c.TextFit(91,76,c.IsDefinitive()?"Infinity Media | Cloud360":"Cloud360 IPTV",38,Ink,695);
     c.TextFit(830,94,countText(total)+" "+c.Tr(picking?"listas":"itens"),20,Lime,400);
     c.GroupGlass(45,141,264,447);
     const int icons[]={2,3,52,53,54,54,21,48,3};
     for(int i=0;i<TvTabCount;++i){
         const int y=151+i*48;tile(c,54,y,246,42,i==tab_);
+        if(c.IsDefinitive()&&i==tab_)c.Box(58,y+7,3,28,Lime,1);
         InfinityIcons::Draw(c,icons[i],65,y+11,24,i==tab_?Lime:Ink);
         c.TextFit(101,y+12,c.Tr(tabs[i]),19,Ink,187);
     }
@@ -770,6 +771,7 @@ void CloudTv::DrawModernList(HomeCanvas& c,int64_t now) const {
     for(size_t i=first;i<total&&i<first+PageSize;++i){
         const int y=186+int(i-first)*79;
         tile(c,325,y,423,71,i==row_);
+        if(c.IsDefinitive()&&i==row_)c.Box(329,y+8,3,55,Lime,1);
         c.Surface(336,y+11,45,45,0xff102923u,5);
         std::string name,sub;
         if(picking){name=sources_[i];sub=name==source_?"Lista ativa":"Lista local";InfinityIcons::Draw(c,48,345,y+20,27,i==row_?Lime:Soft);}
