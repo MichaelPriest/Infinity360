@@ -20,6 +20,15 @@ public:
     bool Load(const std::string& path,ResolveBase resolve){
         Manifest m;return Manifest::Load(path,m)&&Add(m,resolve);
     }
+    unsigned LoadInstalled(const std::string& root,ResolveBase resolve){
+        if(root.empty()||!resolve)return 0;
+        std::ifstream in((root+"/installed.txt").c_str(),std::ios::binary);
+        if(!in)return 0;
+        char buffer[8193];in.read(buffer,sizeof(buffer));
+        const std::streamsize n=in.gcount();
+        if(in.bad()||n<=0||n>8192)return 0;
+        return LoadIndex(root,std::string(buffer,static_cast<size_t>(n)),resolve);
+    }
     // Index entries are package directory IDs, never arbitrary paths.
     unsigned LoadIndex(const std::string& root,const std::string& index,ResolveBase resolve){
         if(index.size()>8192||root.empty())return 0;
