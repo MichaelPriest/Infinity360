@@ -4031,13 +4031,14 @@ void ConsoleHome::DrawTelemetry(HomeCanvas& c) const{
 void ConsoleHome::DrawThermal(HomeCanvas& c)const{
     if(coolingPage_){DrawCooling(c);return;}
     c.Text(45,layout_?140:349,std::string(c.Tr("Temperaturas SMC | Experimental")),27,White,1170);
+    const bool definitive=theme_==7;
     const char* labels[]={"CPU","GPU","EDRAM","Chassi"};
     for(unsigned i=0;i<4;++i){
         const int x=45+int(i)*300;
-        panel(c,x,layout_?204:396,289,layout_?238:121,Panel,false);
+        if(definitive)c.SeriesTile(x,layout_?204:396,289,layout_?238:121,false,235);else panel(c,x,layout_?204:396,289,layout_?238:121,Panel,false);
         InfinityIcons::Draw(c,43,x+246,layout_?219:405,28,thermal_.available[i]?Lime:Muted);
         c.TextFit(x+12,layout_?219:405,c.Tr(labels[i]),19,Muted,220);
-        c.Text(x+12,layout_?264:432,thermal_.Celsius(i),27,thermal_.available[i]?Lime:Muted,260);
+        c.Text(x+12,layout_?264:432,thermal_.Celsius(i),definitive&&layout_?42:27,thermal_.available[i]?Lime:Muted,260);
         c.Text(x+12,layout_?351:471,"Min: "+thermalHistory_.Min(i),17,White,260);
         c.Text(x+12,layout_?390:493,"Max: "+thermalHistory_.Max(i),17,White,260);
     }
@@ -5276,16 +5277,19 @@ void ConsoleHome::DrawPlaybackGuide(HomeCanvas& c,int row)const{DrawQuickGuide(c
 void ConsoleHome::DrawQuickGuide(HomeCanvas& c,int playbackRow)const{
     const bool playback=playbackRow>=0;
     const auto& order=!playback&&quickGuideEditing_?quickGuideDraft_:quickGuideOrder_;
+    const bool definitive=theme_==7;
     c.DimBackdrop();
+    if(definitive)c.Translucent(220,72,362,582,0xff101513u,245,14);
     c.SeriesTile(235,87,332,552,false,221);
     approvedIcon(c,24,260,111,30,White);
-    c.TextFit(301,105,c.Tr(!playback&&quickGuideEditing_?"Personalizar guia":"Guia rápido"),28,White,250);
+    c.TextFit(301,105,c.Tr(!playback&&quickGuideEditing_?"Personalizar guia":definitive?"Infinity Guide":"Guia rápido"),28,White,250);
     const int icons[]={23,20,21,3,22,5,10,4};
     for(int i=0;i<QuickGuide::Count;++i){
         const unsigned action=static_cast<unsigned>(order[i]-'0');
         const int y=165+i*46;
         const bool focused=playback?i==playbackRow:i==quickGuideRow_&&(!socialGuideFocus_||quickGuideEditing_);
         c.SeriesTile(255,y,292,41,focused,focused?225:190);
+        if(definitive&&focused)c.Box(259,y+6,3,29,Lime,1);
         approvedIcon(c,icons[action],269,y+9,23,White);
         c.TextFit(306,y+6,c.Tr(QuickGuide::Label(action)),18,White,207);
         if(action==QuickGuide::Notifications&&notifications_.UnreadCount())
