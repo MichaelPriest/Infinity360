@@ -5,7 +5,7 @@
 #include "UpdateCoordinator.h"
 #include "BootPlatformAdapter.h"
 #include "UpdateActivation.h"
-#include "UpdatePersistentPaths.h"
+#include "UpdatePersistentStorage.h"
 namespace infinity {
 enum ZipRegistrationResult { ZipRejected, ZipInstallFailed, ZipInstalledUnregistered, ZipRegistered };
 // Explicit opt-in entry point. Does not change autoboot or activate a candidate.
@@ -61,6 +61,9 @@ inline ManagedUpdateResult installPublishAndStageDashboard(
     UpdatePersistentPaths paths;
     if(!managedUpdatePaths(item.storage,paths)||journal!=paths.journal||snapshots!=paths.snapshots){
         error="Atualizacao gerenciada requer volume persistente configurado.";return ManagedRejected;
+    }
+    if(!provisionUpdateStorage(ws,item.storage,paths)){
+        error="Nao foi possivel preparar diretorios de recuperacao.";return ManagedRejected;
     }
     BootJournalEntry entry;
     UpdatePackageRegistry previous,result;
