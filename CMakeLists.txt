@@ -180,3 +180,7 @@ add_test(NAME tv_remote COMMAND tv_remote_tests)
 add_executable(boot_recovery_tests Tests/BootRecoveryTests.cpp)
 target_include_directories(boot_recovery_tests PRIVATE Platform/Xbox360)
 add_test(NAME boot_recovery COMMAND boot_recovery_tests)
+
+add_executable(boot_recovery_storage_tests Tests/BootRecoveryStorageTests.cpp)
+target_include_directories(boot_recovery_storage_tests PRIVATE Platform/Xbox360)
+add_test(NAME boot_recovery_storage COMMAND boot_recovery_storage_tests)
