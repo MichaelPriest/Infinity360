@@ -184,3 +184,7 @@ add_test(NAME boot_recovery COMMAND boot_recovery_tests)
 add_executable(boot_recovery_storage_tests Tests/BootRecoveryStorageTests.cpp)
 target_include_directories(boot_recovery_storage_tests PRIVATE Platform/Xbox360)
 add_test(NAME boot_recovery_storage COMMAND boot_recovery_storage_tests)
+
+add_executable(boot_manager_tests Tests/BootManagerTests.cpp)
+target_include_directories(boot_manager_tests PRIVATE Platform/Xbox360)
+add_test(NAME boot_manager COMMAND boot_manager_tests)
