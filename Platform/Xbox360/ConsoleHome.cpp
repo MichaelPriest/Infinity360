@@ -6953,6 +6953,7 @@ void ConsoleHome::DrawApprovedHome(HomeCanvas& c,bool preview)const{
     const auto shelf=ApprovedShelf();const int active=preview?Home:focus_;
     const size_t page=ApprovedHome::PageIndex(preview?0:approvedPage_,shelf.size()), visible=Visible(page,shelf.size());
     const Game* featured=shelf.empty()?nullptr:shelf[Featured(preview?0:approvedHero_,shelf.size())];
+    const bool definitive=(appearanceEditor_?themeDraft_:theme_)==7;
     const unsigned accent=0xffa8ff00u;
     const char* names[]={"Início","Jogos","Apps","IPTV","Loja","Downloads","Sistema","Rede","Perfis","Conquistas","Configurar","Energia"};
     c.GlassBand(82,66,85);
@@ -6961,10 +6962,11 @@ void ConsoleHome::DrawApprovedHome(HomeCanvas& c,bool preview)const{
         const auto a=Geometry(i);
         if(i==active){
             const int pad=c.FocusInset();
-            c.Box(a.x+pad,a.y+pad/2,a.w-2*pad,a.h-pad,accent,12);
+            if(definitive){c.SeriesTile(a.x,a.y,a.w,a.h,true);c.Box(a.x+14,a.y+a.h-5,a.w-28,3,accent,1);}
+            else c.Box(a.x+pad,a.y+pad/2,a.w-2*pad,a.h-pad,accent,12);
         }
-        approvedIcon(c,i,a.x+15,a.y+10,26,i==active?0xff0b1412u:White);
-        c.TextFit(a.x+50,a.y+10,c.Tr(names[i]),21,i==active?0xff0b1412u:White,a.w-62);
+        approvedIcon(c,i,a.x+15,a.y+10,26,i==active?(definitive?accent:0xff0b1412u):White);
+        c.TextFit(a.x+50,a.y+10,c.Tr(names[i]),21,i==active?(definitive?accent:0xff0b1412u):White,a.w-62);
     }
     c.Translucent(28,148,1224,1,0xff709b82u,75);
     const auto hero=Geometry(ApprovedHome::Hero);c.SeriesTile(hero.x,hero.y,hero.w,hero.h,active==Hero);
@@ -7003,10 +7005,10 @@ void ConsoleHome::DrawApprovedHome(HomeCanvas& c,bool preview)const{
     if(remaining)c.Translucent(hero.x+2,hero.y+2,hero.w-4,hero.h-4,0xff071015u,remaining*165/100,10);
     const int slide=int(remaining*18/100);
     c.Box(hero.x+30+slide,hero.y+28,23,3,accent,1);
-    c.TextFit(hero.x+63+slide,hero.y+18,"EM DESTAQUE",15,accent,230);
+    c.TextFit(hero.x+63+slide,hero.y+18,definitive?"INFINITY | EM DESTAQUE":"EM DESTAQUE",15,accent,330);
     c.TextFit(hero.x+28+slide,hero.y+54,shelf.empty()?std::string("INFINITY 360"):featured->name,49,White,448);
     c.TextFit(hero.x+31+slide,hero.y+121,shelf.empty()?"Adicione jogos ao HDD ou USB":"Xbox 360   /   Biblioteca local",18,0xffdfedeau,390);
-    c.Box(hero.x+30,hero.y+166,180,41,active==Hero?accent:White,20);
+    c.Box(hero.x+30,hero.y+166,180,41,active==Hero?accent:White,definitive?7:20);
     InfinityButtons::Draw(c,InfinityButtons::A,hero.x+43,hero.y+174,25);
     c.TextFit(hero.x+76,hero.y+175,shelf.empty()?"Biblioteca":"Ver detalhes",17,0xff101710u,127);
     if(illustration)c.TextFit(hero.x+hero.w-112,hero.y+hero.h-27,"Arte ilustrativa",12,White,102);
