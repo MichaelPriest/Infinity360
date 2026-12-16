@@ -6449,6 +6449,15 @@ void ConsoleHome::DrawAppearance(HomeCanvas& c)const{
             InfinityIcons::Draw(c,i==0?14:i==1?15:8,1105+37*i,405,18,White);
         }
         for(int i=0;i<6;++i)c.SeriesTile(932+i*46,459,42,32,i==0);
+        if(selected.id==StTheme){
+            const unsigned count=HomeCanvas::ThemeCount;
+            const unsigned colors[]={0xff35cb68u,0xff50a9ffu,0xfff2ba50u,0xffb98affu,0xffed6464u,0xff52dce1u,0xffb9c2c9u,0xffa0f16bu};
+            for(unsigned i=0;i<count&&i<8;++i){
+                const int x=935+int(i)*34;
+                c.Box(x,334,26,15,colors[i],4);
+                if(i==themeDraft_)c.Box(x,351,26,3,Lime,1);
+            }
+        }
         if(themeDraft_==HomeCanvas::DefinitiveTheme){
             c.Box(935,503,3,19,Lime,1);
             c.TextFit(945,505,"INFINITY DEFINITIVE",17,Lime,265);
