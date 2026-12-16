@@ -196,3 +196,7 @@ add_test(NAME boot_platform_adapter COMMAND boot_platform_adapter_tests)
 add_executable(update_coordinator_tests Tests/UpdateCoordinatorTests.cpp)
 target_include_directories(update_coordinator_tests PRIVATE Platform/Xbox360)
 add_test(NAME update_coordinator COMMAND update_coordinator_tests)
+
+add_executable(update_preferences_tests Tests/UpdatePreferencesTests.cpp)
+target_include_directories(update_preferences_tests PRIVATE Platform/Xbox360)
+add_test(NAME update_preferences COMMAND update_preferences_tests)
