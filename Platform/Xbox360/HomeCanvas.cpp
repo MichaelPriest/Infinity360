@@ -505,8 +505,6 @@ void HomeCanvas::SeriesBackground(){
 }
 void HomeCanvas::SeriesFocus(int x,int y,int w,int h){
     if(w<12||h<12)return;
-    const int pad=FocusInset();
-    if(pad)GlassOutline(x-pad,y-pad,w+2*pad,h+2*pad,0xffa8ff00u,80+pad*22,10+pad);
     const unsigned accent=ThemeColor(0xffa8ff00u);
     const int radius=10;
     for(int yy=std::max(0,y);yy<std::min(int(Height),y+h);++yy)
@@ -548,16 +546,6 @@ void HomeCanvas::SeriesTile(int x,int y,int w,int h,bool focused,unsigned opacit
     }
     if(focused){Translucent(x+3,y+3,w-6,h-6,0xff448a18u,24+(appearance_.animations?focusAnimation_:100)*26/100,8);SeriesFocus(x,y,w,h);}
 }
-void HomeCanvas::FinishScene(){
-    if(!appearance_.animations||sceneAnimation_>=100)return;
-    // Move the completed frame once, including screens with early returns.
-    // Replicate the first scanline in the empty top margin.
-    const unsigned remaining=100-sceneAnimation_;
-    const int rows=theme_==7?int(remaining*remaining*18/10000):int(remaining*12/100);
-    if(!rows)return;
-    std::memmove(frame_.data()+rows*Width,frame_.data(),(Height-rows)*Width*sizeof(unsigned));
-    for(int y=1;y<rows;++y)std::copy_n(frame_.begin(),Width,frame_.begin()+y*Width);
-}
 void HomeCanvas::SceneAccent(){
     if(!appearance_.animations||sceneAnimation_>=100)return;
     const unsigned progress=theme_==7?100-(100-sceneAnimation_)*(100-sceneAnimation_)/100:sceneAnimation_;
@@ -565,18 +553,10 @@ void HomeCanvas::SceneAccent(){
     Translucent(28,79,std::min(1224,width),2,0xffa8ff00u,(100-sceneAnimation_)*170/100);
 }
 void HomeCanvas::DimBackdrop(){
-    // Bounded three-sample horizontal softening, in place, no additional full-size buffer.
     const unsigned target=appearance_.glass==AppearanceSettings::OpaqueGlass?165:appearance_.glass==AppearanceSettings::DenseGlass?105:appearance_.glass==AppearanceSettings::LightGlass?48:72;
     const unsigned strength=appearance_.animations?target*(40+sceneAnimation_*60/100)/100:target;
-    for(int y=0;y<Height;++y){
-        unsigned prev=frame_[y*Width];
-        for(int x=0;x<Width;++x){
-            const unsigned current=frame_[y*Width+x];
-            const unsigned next=frame_[y*Width+std::min(x+1,int(Width)-1)];
-            frame_[y*Width+x]=blend(0xff040e08u,blend(current,blend(prev,next,128),128),strength);
-            prev=current;
-        }
-    }
+    // Preserve hard edges behind translucent panels.
+    for(auto& pixel:frame_)pixel=blend(0xff040e08u,pixel,strength);
 }
 void HomeCanvas::TextFit(int x,int y,const std::string& text,int size,unsigned color,int maxWidth){
     if(size<=0||maxWidth<=0)return;

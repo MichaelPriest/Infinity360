@@ -364,7 +364,7 @@ static int captureScreens(const char* atlas,const char* destination) {
         ConsoleHome glass(glassRoot.string()+"/",roots);glass.Load();assert(glass.ApprovedHeader());
         glass.Press(ConsoleHome::GlobalGuide);
         for(int i=0;i<6;++i)glass.Press(ConsoleHome::Down);
-        glass.Press(ConsoleHome::Accept);
+        glass.Press(ConsoleHome::Accept);glass.Press(ConsoleHome::Right);
         glass.Press(ConsoleHome::Down);glass.Press(ConsoleHome::Down); // glass mode
         glass.Press(ConsoleHome::Left); // balanced default -> light
         const char* names[]={"110-vidro-leve","111-vidro-equilibrado","112-vidro-denso","113-vidro-opaco"};
@@ -375,7 +375,7 @@ static int captureScreens(const char* atlas,const char* destination) {
         ConsoleHome themed(dir,roots);themed.Load();
         themed.Press(ConsoleHome::GlobalGuide);
         for(int i=0;i<6;++i)themed.Press(ConsoleHome::Down);
-        themed.Press(ConsoleHome::Accept);
+        themed.Press(ConsoleHome::Accept);themed.Press(ConsoleHome::Right);
         for(unsigned i=0;i<HomeCanvas::ThemeCount;++i){
             const auto name=std::to_string(82+i)+"-config-tema-"+std::to_string(i);
             ok=save(name.c_str(),themed)&&ok;themed.Press(ConsoleHome::Right);
@@ -591,7 +591,8 @@ int main(int argc,char** argv) {
             assert(app.Press(k).empty()&&app.TestingPad());
         assert(!app.RemoteAllowed(ConsoleHome::Accept));
         app.Press(ConsoleHome::Context);assert(!app.TestingPad());
-        app.Press(ConsoleHome::Down);
+        app.Press(ConsoleHome::Down); // stay on the last row
+        for(int i=0;i<3;++i)app.Press(ConsoleHome::Up);
         app.Press(ConsoleHome::Right);app.Press(ConsoleHome::Right);
         app.Press(ConsoleHome::Down);app.Press(ConsoleHome::Right);
         app.Press(ConsoleHome::Down);app.Press(ConsoleHome::Left);
@@ -608,13 +609,15 @@ int main(int argc,char** argv) {
         dash.Press(ConsoleHome::GlobalGuide);
         for(int i=0;i<6;++i)dash.Press(ConsoleHome::Down);
         dash.Press(ConsoleHome::Accept);
+        assert(dash.CategoryFocused());
         const auto appearance=dash.VisualScene();
         dash.Press(ConsoleHome::Up);assert(dash.CategoryFocused());
         dash.Press(ConsoleHome::Down);assert(dash.VisualScene()!=appearance);
         dash.Press(ConsoleHome::Up);assert(dash.VisualScene()==appearance);
         for(int i=0;i<4;++i)dash.Press(ConsoleHome::Down);
         dash.Press(ConsoleHome::Right);assert(!dash.CategoryFocused());
-        dash.Press(ConsoleHome::Down);dash.Press(ConsoleHome::Accept);
+        dash.Press(ConsoleHome::Left);assert(dash.CategoryFocused());
+        dash.Press(ConsoleHome::Right);dash.Press(ConsoleHome::Down);dash.Press(ConsoleHome::Right);
         const auto resources=dash.VisualScene();
         dash.Press(ConsoleHome::Left);assert(dash.CategoryFocused());
         dash.Press(ConsoleHome::Down);assert(dash.VisualScene()!=resources);
@@ -2027,10 +2030,14 @@ int main(int argc,char** argv) {
         HomeCanvas slide;
         slide.Box(0,0,1280,720,0xff112233u);
         slide.Box(0,100,100,10,0xffffffffu);
-        slide.SetSceneAnimation(0);slide.FinishScene();
-        assert(slide.Pixels()[112*1280+5]==0xffffffffu&&slide.Pixels()[100*1280+5]!=0xffffffffu);
-        slide.SetSceneAnimation(100);slide.FinishScene();
-        assert(slide.Pixels()[112*1280+5]==0xffffffffu);
+        for(unsigned progress:{0u,50u,100u}){
+            slide.SetSceneAnimation(progress);slide.SceneAccent();
+            assert(slide.Pixels()[100*1280+5]==0xffffffffu);
+            assert(slide.Pixels()[112*1280+5]==0xff112233u);
+        }
+        slide.DimBackdrop();
+        assert(slide.Pixels()[100*1280+99]==slide.Pixels()[100*1280+50]);
+        assert(slide.Pixels()[100*1280+100]==slide.Pixels()[100*1280+150]);
         motion.Observe(340,3,true,true);assert(motion.Sample(340,false).focus==100);
         assert(!motion.Sample(341,false).redraw);
         motion.Observe(342,5,true,true);

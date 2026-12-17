@@ -53,8 +53,6 @@ public:
     void SceneAccent();
     void SetFeaturedAnimation(unsigned p){featuredAnimation_=std::min(p,100u);}
     unsigned FeaturedProgress()const{return appearance_.animations?featuredAnimation_:100;}
-    int FocusInset()const{return appearance_.animations?int((100-focusAnimation_)*5/100):0;}
-    void FinishScene();
     void TextFit(int x,int y,const std::string& text,int size,unsigned color,int maxWidth);
     void Translucent(int x,int y,int w,int h,unsigned color,unsigned opacity,int radius=0);
     void Landscape(int x,int y,int w,int h,const std::string& title);

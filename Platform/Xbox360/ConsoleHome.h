@@ -82,6 +82,7 @@ public:
     bool TestingPad()const{return testingPad_;}
     bool ObservePad(const PadSample& input,uint64_t now=TransferRate::Now());
     uint64_t VisualScene()const;
+    bool SettingsActive()const{return appearanceEditor_;}
     const NavigationSettings& Navigation()const{return appearanceEditor_?navigationDraft_:navigation_;}
     bool CategoryFocused()const{
         return appearanceEditor_?(resourcesOpen_?resourceRail_:settingsRail_):(GridListing()&&gridFilter_);

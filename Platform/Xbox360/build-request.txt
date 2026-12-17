@@ -1,4 +1,3 @@
 INFINITY 360 development validation
-Requested: 2026-12-16
-Baseline: 025593d3c724497b3baa91554187f3a687496685
-Rebuild unified XSDK FFmpeg distribution after fixing the recovery launcher XSDK API include; run early recovery syntax check and package the isolated recovery XEX. Artifacts only; do not publish or modify main.
+Baseline: 8e5268df96ec31e31a345672bb9e3739bf53856b
+Validate stable scene rendering, crisp overlays and D-pad settings navigation. Development artifacts only.

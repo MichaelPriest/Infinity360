@@ -384,8 +384,9 @@ int main(){
         }else for(unsigned i=0;i<=sizeof keys/sizeof keys[0];++i)if(i==sizeof keys/sizeof keys[0]?remoteStoreJob:!remoteStoreJob&&(edge&keys[i])){
             launchNotice.clear();
             const bool wasCategory=menu.CategoryFocused();
+            const bool adjust=menu.SettingsActive()&&(edge&(INPUT_GAMEPAD_DPAD_LEFT|INPUT_GAMEPAD_DPAD_RIGHT));
             const std::string launch=remoteStoreJob?std::string{}:menu.Press(i==11?ConsoleHome::Context:static_cast<ConsoleHome::Key>(i));
-            if(wasCategory!=menu.CategoryFocused())navigation.StopRepeat();
+            if(adjust||wasCategory!=menu.CategoryFocused())navigation.StopRepeat();
             if(!launch.empty()){
                 const std::string path=XexLaunchCheck::Path(launch);
                 pendingPackage=false;
