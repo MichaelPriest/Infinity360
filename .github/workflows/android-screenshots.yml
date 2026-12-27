@@ -31,8 +31,7 @@ jobs:
       - name: Build debug APK
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          cd Android
-          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          bash Android/tools/assemble_debug.sh :app:assembleDebugAndroidTest
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

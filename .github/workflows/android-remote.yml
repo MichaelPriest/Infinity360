@@ -19,11 +19,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: FTP client host regression
-        run: |
-          mkdir -p /tmp/infinity-ftp-tests
-          javac -d /tmp/infinity-ftp-tests Android/app/src/main/java/com/infinity360/remote/RemoteProtocol.java Android/app/src/main/java/com/infinity360/remote/XboxFtpClient.java Android/tests/XboxFtpClientTest.java
-          java -cp /tmp/infinity-ftp-tests com.infinity360.remote.XboxFtpClientTest
+      - name: Remote protocol and FTP host regression
+        run: bash Android/tools/test_host.sh
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -34,8 +31,7 @@ jobs:
       - name: Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Assemble debug APK
-        working-directory: Android
-        run: gradle --no-daemon :app:assembleDebug
+        run: bash Android/tools/assemble_debug.sh
       - name: Validate APK and record SHA-256
         run: |
           set -euo pipefail

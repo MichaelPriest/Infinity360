@@ -10,6 +10,7 @@ on:
       - 'Platform/Xbox360/**'
       - 'IPTV/Cloud360/**'
       - 'Tests/**'
+      - 'Web/**'
       - 'CMakeLists.txt'
       - '.github/workflows/portable-regression.yml'
 permissions:
@@ -20,6 +21,13 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Check web dashboard and catalog
+        run: |
+          node --check Web/app.js
+          node --check Web/controller.js
+          node --check IPTV/Cloud360/preview/app.mjs
+          node --test IPTV/Cloud360/preview/tests/catalog.test.mjs
+          python3 Tests/WebSmokeTest.py
       - name: Dependencies and pinned miniz
         run: |
           # These tests need Ubuntu packages only; a third-party apt mirror can fail independently.
