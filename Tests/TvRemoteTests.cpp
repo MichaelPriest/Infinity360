@@ -68,5 +68,15 @@ int main(){
     if(Parse(request("storeinstall/0",key,host),host,key).key!=Key::None)return 57;
     if(Parse(request("storeinstall/1","wrong",host),host,key).key!=Key::None)return 58;
     if(Parse(request("storeinstall/../x",key,host),host,key).key!=Key::None)return 59;
+    if(!Matches("Ação na São Paulo","sao ACAO")||!Matches("ACAO","ação"))return 60;
+    if(!Matches("Niño","NINO")||Matches("Jogo novo","jogo antigo"))return 61;
+    if(Matches("Æ","Ø")||!Matches("東京","東京")||!Matches("ABC","   "))return 62;
+    for(unsigned i=8;i<=56;i+=8){
+        auto part=Parse(request("downloads/"+std::to_string(i),key,host),host,key);
+        if(part.key!=Key::Downloads||part.offset!=i)return 63;
+    }
+    for(const auto* cmd:{"downloads/","downloads/0","downloads/08","downloads/1","downloads/64","downloads/8/","downloads/-8"})
+        if(Parse(request(cmd,key,host),host,key).key!=Key::None)return 64;
+    if(Parse(request("downloads/8","wrong",host),host,key).key!=Key::None)return 65;
     return 0;
 }

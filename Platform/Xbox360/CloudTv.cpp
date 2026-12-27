@@ -20,21 +20,6 @@ const char* const tabs[]={"Todos","TV ao vivo","Filmes","Séries","Animes","Dese
 const unsigned Ink=0xffeff6eeu, Soft=0xffb1c8bbu, Lime=0xffa7ed48u, Panel=0xff153127u, Edge=0xff365344u;
 const size_t PageSize=5;
 const char letters[]="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-std::string searchText(const std::string& text) {
-    std::string result;result.reserve(text.size());
-    for(size_t i=0;i<text.size();++i) {
-        unsigned char c=static_cast<unsigned char>(text[i]);
-        if(c==0xc3 && i+1<text.size()) {
-            const unsigned char mark=static_cast<unsigned char>(text[++i])&0x1f;
-            if(mark<=5) c='a';else if(mark==7) c='c';else if(mark<=11 && mark>=8) c='e';
-            else if(mark>=12 && mark<=15) c='i';else if(mark==17) c='n';
-            else if(mark>=18 && mark<=22) c='o';else if(mark>=25 && mark<=28) c='u';
-            else c='?';
-        }
-        result+=c>='A' && c<='Z' ? char(c-'A'+'a') : char(c);
-    }
-    return result;
-}
 std::string countText(size_t n) { std::ostringstream s;s<<n;return s.str(); }
 std::string localTime(int64_t timestamp) {
     time_t t=static_cast<time_t>(timestamp);const struct tm* local=std::localtime(&t);
@@ -145,10 +130,14 @@ bool CloudTv::Load(const std::string& source) {
     const TvGuide::Status state=guide_.Load(dir_+(fileExists(dir_+paired)?paired:"guide.xml"));
     notice_.clear();
     if(catalog_.Limited()) notice_="Catálogo parcial. O limite de itens ou de memória foi atingido.";
+    else if(catalog_.Skipped()) notice_=countText(Count())+" itens. Entradas incompletas ou acima do limite ignoradas: "+countText(catalog_.Skipped())+".";
     else if(state==TvGuide::Invalid) notice_="A lista foi carregada. Confira a sintaxe do XMLTV.";
     else if(state==TvGuide::Limited) notice_="Guia parcial. Foram lidos os primeiros 65.536 programas.";
     else if(!Count()) notice_="A lista está vazia ou não contém entradas EXTINF.";
-    else if(InfinityIptv::ExternalReferences(catalog_.Items())) notice_=countText(Count())+" itens; "+countText(InfinityIptv::ExternalReferences(catalog_.Items()))+" referências externas sem integração.";
+    else {
+        const size_t external=InfinityIptv::ExternalReferences(catalog_.Items());
+        if(external)notice_=countText(Count())+" itens. "+countText(external)+" referências externas sem integração.";
+    }
     return true;
 }
 void CloudTv::Open() {
@@ -197,9 +186,10 @@ bool CloudTv::SaveHistory()const{
 }
 std::string CloudTv::RemoteCatalog(unsigned offset,const std::string& query,int64_t now)const{
     const auto& items=catalog_.Items();
+    const CatalogSearch search(query);
     return TvRemote::CatalogPage(items.size(),offset,[&](size_t i)->std::string{
         const auto& item=items[i];
-        if(item.category!=TvLive||(!TvRemote::Matches(item.name,query)&&!TvRemote::Matches(item.group,query)))return "";
+        if(item.category!=TvLive||!search.MatchesFields({&item.name,&item.group}))return "";
         const auto& schedule=guide_.For(item.channel,item.name);
         const auto* current=TvGuide::Current(schedule,now);
         const auto* next=TvGuide::Next(schedule,now);
@@ -243,7 +233,7 @@ void CloudTv::DrawGroups(HomeCanvas& c)const{
 void CloudTv::Filter() {
     rows_.clear();std::set<std::string> shows;
     const std::vector<TvItem>& items=catalog_.Items();
-    const std::string needle=searchText(query_);
+    const CatalogSearch search(query_);
     if(tab_!=TvSources) {
         std::set<uint64_t> marked;
         if(tab_==TvFavorites) marked.insert(favorites_.ids,favorites_.ids+favorites_.count);
@@ -251,8 +241,7 @@ void CloudTv::Filter() {
         for(size_t i=0;i<items.size();++i) {
             if((tab_==TvFavorites||tab_==TvHistory) ? marked.count(items[i].id)==0 : tab_!=TvAll && items[i].category!=tab_) continue;
             if(!groupFilter_.empty()&&items[i].group!=groupFilter_)continue;
-            if(!needle.empty() && searchText(items[i].name).find(needle)==std::string::npos &&
-               searchText(items[i].group).find(needle)==std::string::npos) continue;
+            if(!search.MatchesFields({&items[i].name,&items[i].group})) continue;
             if(tab_==TvSeries || tab_==TvAnime || tab_==TvCartoon) {
                 TvEpisode ep;
                 if(tvEpisode(items[i].name,ep) && !shows.insert(tvLower(ep.show)).second) continue;

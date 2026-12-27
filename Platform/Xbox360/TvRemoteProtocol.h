@@ -1,6 +1,7 @@
 #pragma once
 #include <string>
 namespace TvRemote {
+constexpr unsigned DownloadPageSize=8;
 enum class Key { None,Up,Down,Left,Right,Accept,Back,Mute,Quality,Quieter,Louder,Channels,Guide,Favorite,Refresh,PageUp,PageDown,Status,Snapshot,Games,TvCatalog,Tune,Logo,Cover,Downloads,Store,StoreQueue,StoreDownload,StoreStart,StorePause,StoreRemove,StoreDevices,StoreDevice,StorePriority,StoreInstallReview };
 inline bool ValidSecret(const std::string& s){
     if(s.size()!=32)return false;
@@ -61,6 +62,12 @@ inline Request Parse(const std::string& request,const std::string& host,const st
     if(line.size()<=prefix.size()+suffix.size()||line.compare(0,prefix.size(),prefix)||line.compare(line.size()-suffix.size(),suffix.size(),suffix)||!SameSecret(token,secret))return {};
     const auto command=line.substr(prefix.size(),line.size()-prefix.size()-suffix.size());
     if(command=="downloads")return {false,Key::Downloads};
+    // Keep the original first-page command compatible with older Android clients.
+    if(command.compare(0,10,"downloads/")==0){
+        for(unsigned offset=DownloadPageSize;offset<64;offset+=DownloadPageSize)
+            if(command.substr(10)==std::to_string(offset))return {false,Key::Downloads,offset,{}};
+        return {};
+    }
     if(command=="storestart")return {false,Key::StoreStart};
     if(command=="storepause")return {false,Key::StorePause};
     if(command=="storedevices")return {false,Key::StoreDevices};

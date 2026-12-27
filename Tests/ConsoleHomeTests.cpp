@@ -1803,6 +1803,54 @@ int main(int argc,char** argv) {
     assert(fs::file_size(batchRoot/"UserFiles"/"Bundle"/"nested.txt")==6);
     assert(fs::file_size(batchRoot/"UserFiles"/"single.txt")==6);
     assert(fs::exists(batchRoot/"Bundle"/"nested.txt"));
+    {
+        const auto folder=root/"RemoteFixture";
+        fs::create_directories(folder/"Games"/"Ação de Verão");
+        fs::create_directories(folder/"Games"/"Hidden");
+        std::ofstream(folder/"Games"/"Ação de Verão"/"default.xex")<<"fixture";
+        const auto hidden=folder/"Games"/"Hidden"/"default.xex";
+        std::ofstream(hidden)<<"fixture";
+        std::ofstream(folder/"aurorax-profile.txt")<<"H\t"<<hidden.string()<<"\n";
+        std::ofstream(folder/"playlist.m3u")<<"#EXTM3U\n#EXTINF:-1 group-title=\"TV Notícias\",São Paulo\nhttps://example.invalid/news.ts\n";
+        CloudTv channels(folder.string()+"/");channels.Open();
+        assert(channels.RemoteCatalog(0,"noticias sao",0).find("São Paulo")!=std::string::npos);
+        const std::string hash(64,'a');
+        std::ofstream(folder/"broken.m3u")<<"#EXTINF:-1,Incompleto\n"<<std::string(2500,'x')
+            <<"\n#EXTINF:-1,Canal\nhttps://example.invalid/ok.ts\n";
+        TvCatalog checked;
+        assert(checked.Load((folder/"broken.m3u").string())&&checked.Skipped()==1&&checked.Items().size()==1);
+        assert(!checked.Load((folder/"absent.m3u").string())&&checked.Skipped()==1);
+        assert(checked.Load((folder/"playlist.m3u").string())&&checked.Skipped()==0);
+        std::ofstream catalog(folder/"aurorax-store.tsv"),queue(folder/"infinity360-native-queue.tsv");
+        for(int i=0;i<10;++i){
+            catalog<<"id"<<i<<"\thomebrew\tAção "<<i<<"\t1\t4\t"<<hash<<"\thttps://example.org/"<<i<<".zip\tTest\n";
+            queue<<"id"<<(9-i)<<"\t"<<hash<<"\n";
+        }
+        queue<<"missing\t"<<hash<<"\n";queue.close();catalog.close();
+        ConsoleHome remote(folder.string()+"/",{(folder/"Games").string()});
+        remote.Load();remote.LoadRemoteStore();
+        using TvRemote::Key;
+        auto games=remote.RemoteCatalog({false,Key::Games,0,""});
+        assert(games.find("Hidden")==std::string::npos);
+        assert(remote.RemoteCatalog({false,Key::Games,0,"verao acao"}).find("Ação de Verão")!=std::string::npos);
+        auto shop=remote.RemoteCatalog({false,Key::Store,0,"id8 homebrew acao"});
+        assert(shop.find("Ação 8")!=std::string::npos&&shop.find("Ação 9")==std::string::npos);
+        const auto first=remote.RemoteCatalog({false,Key::Downloads});
+        const auto last=remote.RemoteCatalog({false,Key::Downloads,8,{}});
+        assert(first.find("\"queue_total\":10")!=std::string::npos&&first.find("\"next\":8")!=std::string::npos);
+        assert(first.find("Ação 9")<first.find("Ação 2")&&first.find("Ação 1")==std::string::npos);
+        assert(last.find("\"offset\":8")!=std::string::npos&&last.find("\"next\":null")!=std::string::npos);
+        assert(last.find("Ação 1")<last.find("Ação 0")&&last.find("Ação 2")==std::string::npos);
+        assert(remote.RemoteCatalog({false,Key::Downloads,56,{}})==last);
+        StoreCatalog store(folder.string()+"/");assert(store.Load());
+        const auto snapshot=store.ReadDownloads();
+        assert(snapshot.summary.unavailable==1&&snapshot.summary.queued==10&&snapshot.summary.remaining==40);
+        assert(snapshot.indices==store.NativeQueue()&&snapshot.progress.size()==10);
+        assert(store.RemoveNative(store.Items()[9])&&store.RemoveNative(store.Items()[8]));
+        remote.LoadRemoteStore();
+        const auto shrunk=remote.RemoteCatalog({false,Key::Downloads,8,{}});
+        assert(shrunk.find("\"offset\":0")!=std::string::npos&&shrunk.find("\"next\":null")!=std::string::npos);
+    }
     const fs::path storeRoot=root/"StoreFixture";
     fs::create_directories(storeRoot);
     const std::string storeHash(64,'a');

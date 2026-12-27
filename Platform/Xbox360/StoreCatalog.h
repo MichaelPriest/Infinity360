@@ -24,6 +24,12 @@ struct StoreQueueSummary {
     size_t queued=0,paused=0,verified=0,unavailable=0;
     unsigned long long remaining=0;
 };
+// Read the status files once on refresh, never from the draw loop.
+struct StoreDownloads {
+    StoreQueueSummary summary;
+    std::vector<size_t> indices;
+    std::vector<StoreProgress> progress; // same order as indices
+};
 class StoreCatalog {
 public:
     explicit StoreCatalog(const std::string& root):root_(root){}
@@ -51,6 +57,7 @@ public:
     bool RemoveNative(const StoreItem& item);
     bool PrioritizeNative(const StoreItem& item);
     StoreQueueSummary QueueSummary() const;
+    StoreDownloads ReadDownloads() const;
     bool NativeQueued(const StoreItem& item) const;
     std::vector<size_t> NativeQueue() const;
     size_t OrphanNativeCount() const;
@@ -65,6 +72,7 @@ private:
     std::vector<std::string> requests_;
     bool validRequests_=true,validNative_=true;
     std::vector<std::string> native_;
+    StoreDownloads ReadQueue() const;
     bool SaveNative();
     bool SaveRequests();
 };

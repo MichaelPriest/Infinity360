@@ -21,6 +21,8 @@ void cloud_init(CloudCatalog *cat, CloudItem *buffer, size_t capacity);
 /* The visitor may return nonzero to stop early. Parser errors are negative. */
 typedef int (*CloudItemVisitor)(const CloudItem *item, void *context);
 int cloud_visit_m3u(const char *path, CloudItemVisitor visit, void *context);
+/* Optional count of discarded entries, including incomplete or oversized records. */
+int cloud_visit_m3u_report(const char *path,CloudItemVisitor visit,void *context,size_t *skipped);
 int cloud_load_m3u(CloudCatalog *cat, const char *path);
 CloudFormat cloud_format(const char *url);
 const char *cloud_format_label(CloudFormat f);

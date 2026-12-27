@@ -1,5 +1,14 @@
 # Histórico de versões — INFINITY 360
 
+## Em desenvolvimento — biblioteca, downloads e controle remoto
+
+- A biblioteca encontra títulos por várias palavras, com ou sem acentos. A busca de canais inclui o grupo e a da loja inclui categoria, ID e fonte. Jogos ocultos e suas capas ficam fora da consulta remota.
+- A tela de downloads reutiliza os dados lidos ao atualizar a lista ou concluir uma operação. A fila conserva a ordem salva e o Android pode percorrer os 64 itens em páginas de oito.
+- O Remote limpa as consultas ao trocar de console ou chave. O FTP volta a funcionar com o seletor de pastas e a ordenação do Android 6. A retomada calcula a velocidade com os bytes transferidos na sessão atual.
+- O Cloud360 aceita mais formatos de atributos M3U e avisa sobre entradas descartadas. O leitor nativo ignora endereços que excedem o limite. O guia web descarta datas inválidas e deduz horários de término quando existe um próximo programa.
+- A prévia web ganhou filtros combinados, edição de capas, navegação por teclado e uma fila simulada com pausa e retomada. O PIN da antiga simulação de controle parental é removido do armazenamento local ao abrir a página.
+- Esta revisão mantém as versões atuais do console e do Android. A validação em aparelhos físicos segue pendente.
+
 ## V0.3.99 Alpha — Atualização online da dashboard (código-fonte)
 
 - Consulta manual das releases oficiais do Infinity360, incluindo pré-releases unificadas; rejeita downgrade, drafts, ambiguidade, URLs divergentes e releases sem SHA-256 publicado.

@@ -25,28 +25,45 @@ final class RemoteProtocol {
         return result.toString();
     }
     static String catalog(String ip,String key,boolean tv,int offset,String query)throws Exception{
+        return exchange(ip,key,catalogCommand(tv?"tv":"games",offset,query),true);
+    }
+    static String catalogCommand(String source,int offset,String query){
+        if(!source.equals("tv")&&!source.equals("games")&&!source.equals("store"))
+            throw new IllegalArgumentException("Catálogo inválido");
         byte[] bytes=query.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         if(bytes.length>64||offset<0||offset>999999)throw new IllegalArgumentException("Pesquisa longa demais");
         StringBuilder encoded=new StringBuilder();
-        for(byte value:bytes){encoded.append(Character.forDigit((value>>4)&15,16));encoded.append(Character.forDigit(value&15,16));}
-        return exchange(ip,key,(tv?"tv/":"games/")+offset+"/"+encoded,true);
+        for(byte value:bytes){
+            int b=value&255;
+            if(b<32||b==127)throw new IllegalArgumentException("Pesquisa inválida");
+            encoded.append(Character.forDigit(b>>4,16)).append(Character.forDigit(b&15,16));
+        }
+        return source+"/"+offset+"/"+encoded;
     }
     static String art(String ip,String key,String id,boolean tv)throws Exception{
         if(!id.matches("[1-9][0-9]{0,19}"))throw new IllegalArgumentException("ID inválido");
         return exchange(ip,key,(tv?"logo/":"cover/")+id,true);
     }
     static String store(String ip,String key,int offset,String query)throws Exception{
-        byte[] bytes=query.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        if(bytes.length>64||offset<0||offset>999999)throw new IllegalArgumentException("Pesquisa longa demais");
-        StringBuilder encoded=new StringBuilder();
-        for(byte value:bytes){encoded.append(Character.forDigit((value>>4)&15,16));encoded.append(Character.forDigit(value&15,16));}
-        return exchange(ip,key,"store/"+offset+"/"+encoded,true);
+        return exchange(ip,key,catalogCommand("store",offset,query),true);
     }
     static String devices(String ip,String key)throws Exception{
         return exchange(ip,key,"storedevices",true);
     }
-    static String downloads(String ip,String key)throws Exception{
-        return exchange(ip,key,"downloads",true);
+    static final int DOWNLOAD_PAGE=8;
+    static String downloadsCommand(int offset){
+        if(offset<0||offset>=64||offset%DOWNLOAD_PAGE!=0)throw new IllegalArgumentException("Página inválida");
+        return offset==0?"downloads":"downloads/"+offset;
+    }
+    static String downloads(String ip,String key,int offset)throws Exception{
+        return exchange(ip,key,downloadsCommand(offset),true);
+    }
+    static boolean validDownloadPage(int requested,int offset,int count,int total,int next,boolean legacy){
+        if(total<0||total>64||requested<0||requested>=64||requested%DOWNLOAD_PAGE!=0)return false;
+        if(legacy)return requested==0&&offset==0&&next==-1&&count==Math.min(total,DOWNLOAD_PAGE);
+        int last=total==0?0:((total-1)/DOWNLOAD_PAGE)*DOWNLOAD_PAGE;
+        return offset==Math.min(requested,last)&&count==Math.min(DOWNLOAD_PAGE,total-offset)
+            && next==(offset<last?offset+DOWNLOAD_PAGE:-1);
     }
     static String snapshot(String ip,String key)throws Exception{
         return exchange(ip,key,"snapshot",true);
@@ -57,7 +74,7 @@ final class RemoteProtocol {
     private static String exchange(String ip,String key,String command,boolean body)throws Exception{
         if(!privateIp(ip))throw new IllegalArgumentException("IPv4 privado obrigatório");
         boolean probe=command==null;
-        if(!probe&&(!validKey(key)||!command.matches("up|down|left|right|accept|back|mute|quality|quieter|louder|channels|guide|favorite|refresh|pageup|pagedown|status|snapshot|downloads|storestart|storepause|storedevices|storedevice/(local|hdd|usb0|usb1|usb2)|(games|tv|store)/[0-9]{1,6}/[a-f0-9]{0,128}|(tune|logo|cover|storequeue|storedownload|storeremove|storepriority|storeinstall)/[1-9][0-9]{0,19}")))throw new IllegalArgumentException("Comando ou chave inválida");
+        if(!probe&&(!validKey(key)||!command.matches("up|down|left|right|accept|back|mute|quality|quieter|louder|channels|guide|favorite|refresh|pageup|pagedown|status|snapshot|downloads(/(8|16|24|32|40|48|56))?|storestart|storepause|storedevices|storedevice/(local|hdd|usb0|usb1|usb2)|(games|tv|store)/[0-9]{1,6}/[a-f0-9]{0,128}|(tune|logo|cover|storequeue|storedownload|storeremove|storepriority|storeinstall)/[1-9][0-9]{0,19}")))throw new IllegalArgumentException("Comando ou chave inválida");
         HttpURLConnection c=(HttpURLConnection)new URL("http://"+ip+":"+PORT+(probe?"/":"/cmd/"+command)).openConnection(Proxy.NO_PROXY);
         try{
             c.setInstanceFollowRedirects(false);c.setConnectTimeout(2500);c.setReadTimeout(3500);c.setUseCaches(false);c.setRequestProperty("Connection","close");

@@ -5,9 +5,9 @@
 #include <fstream>
 #include <vector>
 #include "HdArtwork.h"
+#include "CatalogSearch.h"
 namespace TvRemote {
-inline std::string LowerAscii(std::string s){for(char& c:s)if(c>='A'&&c<='Z')c+=32;return s;}
-inline bool Matches(const std::string& text,const std::string& query){return query.empty()||LowerAscii(text).find(LowerAscii(query))!=std::string::npos;}
+inline bool Matches(const std::string& text,const std::string& query){return CatalogSearch(query).Matches(text);}
 inline std::string Quote(const std::string& input,size_t limit=48){
     std::string out="\"";
     for(size_t i=0;i<input.size()&&i<limit;){

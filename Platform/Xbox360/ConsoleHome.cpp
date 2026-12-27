@@ -129,18 +129,6 @@ struct LibraryOrder {
     }
     int value_;
 };
-// Classify extracted XEX and read-only STFS/GOD packages in separate tabs.
-// A package is never treated as launchable by XLaunchNewImage.
-bool matchesLibraryQuery(const Game& item,const std::string& query) {
-    if(query.empty()) return true;
-    std::string text=item.name;
-    for(size_t i=0;i<text.size();++i)
-        text[i]=(char)std::tolower((unsigned char)text[i]);
-    std::string needle=query;
-    for(size_t i=0;i<needle.size();++i)
-        needle[i]=(char)std::tolower((unsigned char)needle[i]);
-    return text.find(needle)!=std::string::npos;
-}
 const char* const keyboardKeys[]={
     "A","B","C","D","E","F","G",
     "H","I","J","K","L","M","N",
@@ -353,6 +341,7 @@ void ConsoleHome::Rebuild() {
             if(g && !contains(hidden_,paths[i])) visible_.push_back(g);
         }
     } else if (section_==Library) {
+        const CatalogSearch search(searchTerm_);
         for(size_t i=0;i<games_.size();++i) {
             const bool hidden=contains(hidden_,games_[i].executable);
             const bool inCollection=collectionIndex_>=0 &&
@@ -366,7 +355,7 @@ void ConsoleHome::Rebuild() {
                                subtab_==6?neverOpened:
                               subtab_==5?inCollection:
                               libraryTabMatch(games_[i],subtab_)));
-            if(allowed && (luaActiveFilter_.empty()||luaFilterPaths_.count(games_[i].executable)) && matchesLibraryQuery(games_[i],searchTerm_))
+            if(allowed && (luaActiveFilter_.empty()||luaFilterPaths_.count(games_[i].executable)) && search.Matches(games_[i].name))
                 visible_.push_back(&games_[i]);
         }
         if(subtab_==8) {
@@ -1353,9 +1342,14 @@ void ConsoleHome::ApplyAuroraProfile() {
 }
 void ConsoleHome::RebuildStore() {
     static const char* const tabs[]={"","game","xbla","homebrew","app","emulator","dlc","translation"};
+    const CatalogSearch search(storeSearchTerm_);
     storeVisible_.clear();
-    for(size_t i=0;i<store_.Items().size();++i)
-        if((storeTab_==0||store_.Items()[i].category==tabs[storeTab_])&&StoreSourceDirectory::Matches(storeSource_,store_.Items()[i])&&(!storeDownloadableOnly_||!store_.Items()[i].url.empty())&&(storeSearchTerm_.empty()||tvLower(store_.Items()[i].name+" "+store_.Items()[i].id).find(tvLower(storeSearchTerm_))!=std::string::npos))storeVisible_.push_back(i);
+    for(size_t i=0;i<store_.Items().size();++i) {
+        const auto& item=store_.Items()[i];
+        if((storeTab_==0||item.category==tabs[storeTab_])&&StoreSourceDirectory::Matches(storeSource_,item)
+           && (!storeDownloadableOnly_||!item.url.empty())
+           && search.MatchesFields({&item.name,&item.id,&item.category,&item.provider}))storeVisible_.push_back(i);
+    }
     clampRow(storeRow_,storeVisible_.size());
 }
 bool ConsoleHome::StartNativeStore(const StoreItem& item){
@@ -1592,7 +1586,7 @@ bool ConsoleHome::RemoteStoreAction(const TvRemote::Request& request){
            !store_.Staged(item)||store_.Installed(item)||item.storage!=store_.Storage())return false;
         // Only open the existing details. Never set storeInstallPending_ remotely.
         const size_t index=static_cast<size_t>(found-&store_.Items()[0]);
-        storeTab_=0;storeSource_="*";storeRow_=0;RebuildStore();
+        storeTab_=0;storeSource_="*";storeSearchTerm_.clear();storeDownloadableOnly_=false;storeRow_=0;RebuildStore();
         const auto pos=std::find(storeVisible_.begin(),storeVisible_.end(),index);
         if(pos==storeVisible_.end())return false;
         storeRow_=static_cast<int>(pos-storeVisible_.begin());
@@ -1643,9 +1637,10 @@ std::string ConsoleHome::RemoteCatalog(const TvRemote::Request& request)const{
         return out+"]}";
     }
     if(request.key==TvRemote::Key::Store){
+        const CatalogSearch search(request.query);
         return TvRemote::CatalogPage(store_.Items().size(),request.offset,[&](size_t i)->std::string{
             const auto& item=store_.Items()[i];
-            if(!TvRemote::Matches(item.name,request.query)&&!TvRemote::Matches(item.category,request.query))return "";
+            if(!search.MatchesFields({&item.name,&item.id,&item.category,&item.provider}))return "";
             return "{\"id\":\""+remoteStoreId(item)+"\",\"name\":"+TvRemote::Quote(item.name)+
                 ",\"category\":"+TvRemote::Quote(item.category,24)+",\"version\":"+TvRemote::Quote(item.version,24)+
                 ",\"bytes\":"+std::to_string(item.bytes)+",\"queued\":"+(store_.NativeQueued(item)?"true":"false")+
@@ -1657,15 +1652,21 @@ std::string ConsoleHome::RemoteCatalog(const TvRemote::Request& request)const{
         // Consult only the native queue already loaded by the dashboard.
         // No refresh, network I/O, mutations or entire-catalog state-file scan.
         const auto queue=store_.NativeQueue();
+        constexpr size_t pageSize=TvRemote::DownloadPageSize;
+        const size_t last=queue.empty()?0:(queue.size()-1)/pageSize*pageSize;
+        const size_t first=std::min<size_t>(request.offset,last);
+        const size_t end=std::min(queue.size(),first+pageSize);
         const char* states[]={"unknown","receiving","verified","failed","native_verified","native_paused"};
         std::string out="{\"schema\":1,\"queue_valid\":"+std::string(store_.NativeQueueValid()?"true":"false")+
             ",\"queue_total\":"+std::to_string(queue.size())+
+            ",\"offset\":"+std::to_string(first)+",\"next\":"+(end<queue.size()?std::to_string(end):"null")+
+            ",\"storage\":"+TvRemote::Quote(store_.Storage().empty()?"local":store_.Storage())+
             ",\"local_done\":"+std::to_string(transfer_.Done())+",\"local_total\":"+std::to_string(transfer_.Total())+
             ",\"local_paused\":"+(copyPaused_?"true":"false")+",\"local_active\":"+(TransferRunning()?"true":"false")+",\"items\":[";
         const auto& items=store_.Items();size_t count=0;
-        for(size_t index:queue){
+        for(size_t at=first;at<end;++at){
+            const size_t index=queue[at];
             if(index>=items.size())continue;
-            if(count>=8)break;
             const auto& item=items[index];const auto progress=store_.Progress(item);
             if(count++)out+=",";
             out+="{\"id\":\""+remoteStoreId(item)+"\",\"name\":"+TvRemote::Quote(item.name)+",\"state\":\""+states[static_cast<unsigned>(progress.state)]+
@@ -1682,7 +1683,7 @@ std::string ConsoleHome::RemoteCatalog(const TvRemote::Request& request)const{
     }
     if(request.key==TvRemote::Key::Cover){
         const Game* found=nullptr;
-        for(const auto& game:games_)if(!game.executable.empty()&&TvRemote::GameArtId(game.executable)==request.query){
+        for(const auto& game:games_)if(!game.executable.empty()&&!contains(hidden_,game.executable)&&TvRemote::GameArtId(game.executable)==request.query){
             if(found)return "{\"available\":false}";
             found=&game;
         }
@@ -1691,8 +1692,9 @@ std::string ConsoleHome::RemoteCatalog(const TvRemote::Request& request)const{
     if(request.key==TvRemote::Key::Logo)return tv_.RemoteLogo(request.query);
     if(request.key==TvRemote::Key::TvCatalog)return tv_.RemoteCatalog(request.offset,request.query,std::time(nullptr));
     if(request.key!=TvRemote::Key::Games)return "{}";
+    const CatalogSearch search(request.query);
     return TvRemote::CatalogPage(games_.size(),request.offset,[&](size_t i)->std::string{
-        const auto& game=games_[i];if(!TvRemote::Matches(game.name,request.query))return "";
+        const auto& game=games_[i];if(contains(hidden_,game.executable)||!search.Matches(game.name))return "";
         return "{\"id\":\""+TvRemote::GameArtId(game.executable)+"\",\"name\":"+TvRemote::Quote(game.name)+",\"favorite\":"+
             (std::find(favorites_.begin(),favorites_.end(),game.executable)!=favorites_.end()?"true":"false")+"}";
     });
@@ -2987,7 +2989,7 @@ std::string ConsoleHome::Press(Key key) {
         }
         if(page_==Details && systemTab_==3 && storeDownloads_) {
             if(key!=PageUp)pruneQueueConfirm_=false;
-            const size_t count=storeDownloadItems_.size();
+            const size_t count=downloadList_.indices.size();
             if(key==Up&&storeDownloadRow_>0)--storeDownloadRow_;
             if(key==Down&&static_cast<size_t>(storeDownloadRow_+1)<count)++storeDownloadRow_;
 #if defined(INFINITY_XSDK_HTTPS)
@@ -3001,11 +3003,11 @@ std::string ConsoleHome::Press(Key key) {
             }
             if(key==Search&&count){
                 if(TransferRunning()||nativeStorePending_||nativeBatch_){notice_="Conclua a transferencia ativa.";return "";}
-                const auto item=store_.Items()[storeDownloadItems_[storeDownloadRow_]];
+                const auto item=store_.Items()[downloadList_.indices[storeDownloadRow_]];
                 notice_=store_.PrioritizeNative(item)?"Prioridade salva; item no inicio da fila.":"Item fora da fila ou falha ao salvar.";
                 RebuildStoreDownloads();
-                for(size_t i=0;i<storeDownloadItems_.size();++i)
-                    if(store_.Items()[storeDownloadItems_[i]].id==item.id){storeDownloadRow_=static_cast<int>(i);break;}
+                for(size_t i=0;i<downloadList_.indices.size();++i)
+                    if(store_.Items()[downloadList_.indices[i]].id==item.id){storeDownloadRow_=static_cast<int>(i);break;}
                 return "";
             }
             if(key==Guide){
@@ -3014,7 +3016,7 @@ std::string ConsoleHome::Press(Key key) {
                 return "";
             }
             if(count&&(key==Accept||key==Favorite)){
-                const StoreItem item=store_.Items()[storeDownloadItems_[storeDownloadRow_]];
+                const StoreItem item=store_.Items()[downloadList_.indices[storeDownloadRow_]];
                 nativeBatch_=false;
                 if(key==Accept)StartNativeStore(item);
                 else{
@@ -4533,20 +4535,18 @@ void ConsoleHome::DrawEvents(HomeCanvas& c) const {
     InfinityButtons::Strip(c,48,600,c.Tr("LB/RB Filtro | A Ler | X Ler todas | Cima/Baixo | B Voltar"),18,Lime,1175);
 }
 void ConsoleHome::RebuildStoreDownloads() {
-    storeDownloadItems_=store_.NativeQueue();
-    for(size_t i=0;i<store_.Items().size();++i)
-        if(store_.ListedDownload(store_.Items()[i])&&std::find(storeDownloadItems_.begin(),storeDownloadItems_.end(),i)==storeDownloadItems_.end())storeDownloadItems_.push_back(i);
-    clampRow(storeDownloadRow_,storeDownloadItems_.size());
+    downloadList_=store_.ReadDownloads();
+    clampRow(storeDownloadRow_,downloadList_.indices.size());
 }
 void ConsoleHome::DrawStoreDownloads(HomeCanvas& c) const {
-    const auto summary=store_.QueueSummary();
+    const auto& summary=downloadList_.summary;
     c.Text(45,346,"Downloads | "+StoreStorage::Label(store_.Storage()),25,White,540);
     c.Text(590,346,store_.NativeQueueValid()?number(summary.queued)+" na fila | "+number(summary.paused)+" parciais | "+StorageInfo::FormatBytes(summary.remaining)+" restantes":"Fila invalida; arquivo preservado",18,Muted,640);
     c.Text(590,370,number(summary.verified)+" verificados | "+number(summary.unavailable)+" referencias ausentes",15,Muted,640);
     const int first=(storeDownloadRow_/4)*4;
-    for(int i=first;i<first+4&&static_cast<size_t>(i)<storeDownloadItems_.size();++i) {
-        const StoreItem& item=store_.Items()[storeDownloadItems_[i]];
-        const StoreProgress status=store_.Progress(item);
+    for(int i=first;i<first+4&&static_cast<size_t>(i)<downloadList_.indices.size();++i) {
+        const StoreItem& item=store_.Items()[downloadList_.indices[i]];
+        const StoreProgress& status=downloadList_.progress[i];
         const int y=390+(i-first)*48;
         panel(c,45,y,1189,43,Panel,i==storeDownloadRow_);
         c.Text(60,y+8,item.name,20,White,650);
@@ -4555,17 +4555,17 @@ void ConsoleHome::DrawStoreDownloads(HomeCanvas& c) const {
             status.state==StoreProgress::NativePaused?"Pausado "+number(percent)+"%":
             status.state==StoreProgress::Failed?"Ultima tentativa falhou":
             status.state==StoreProgress::Receiving?"Ultimo progresso "+number(percent)+"%":
-            store_.NativeQueued(item)?"Na fila nativa":"Pedido PC / sem estado";
+            static_cast<size_t>(i)<summary.queued?"Na fila nativa":"Pedido PC / sem estado";
         c.TextFit(690,y+5,label,17,Muted,514);
         if(status.state==StoreProgress::NativePaused||status.state==StoreProgress::Receiving){
             c.Box(690,y+28,510,6,0xff28413au,3);
             if(percent)c.Box(690,y+28,int(510*percent/100),6,Lime,3);
         }
     }
-    if(storeDownloadItems_.empty())c.Text(48,415,"Nenhum download ou pedido no catalogo atual.",22,Muted,1160);
+    if(downloadList_.indices.empty())c.Text(48,415,"Nenhum download ou pedido no catalogo atual.",22,Muted,1160);
 #if defined(INFINITY_XSDK_HTTPS)
     InfinityButtons::Strip(c,48,590,"A Baixar/Retomar | START Rodar fila | BACK Priorizar | X Remover",18,Muted,1170);
-    InfinityButtons::Strip(c,48,612,"LB Limpar ausentes ("+number(store_.OrphanNativeCount())+") | RB Copias locais | Y Atualizar | B Voltar",18,Lime,1170);
+    InfinityButtons::Strip(c,48,612,"LB Limpar ausentes ("+number(summary.unavailable)+") | RB Copias locais | Y Atualizar | B Voltar",18,Lime,1170);
 #else
     c.Text(48,590,"Registros locais do Xbox e PC; nao indicam conexao ativa.",18,Muted,1170);
     InfinityButtons::Strip(c,48,612,"RB Copias locais | Y Atualizar | B Voltar",18,Lime,1170);

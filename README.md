@@ -58,6 +58,14 @@ O ZIP `Infinity360-<versão>-Xbox360.zip` é o pacote de instalação unificado 
 - **PC:** `cmake -S . -B build`, `cmake --build build` e `./build/aurorax`.
 - **Prévia web:** `python -m http.server 8080` e abra `http://localhost:8080/Web/`. Usa dados de teste.
 
+### Verificações locais
+
+Após a compilação para PC, execute `ctest --test-dir build --output-on-failure`. A quantidade de testes depende das bibliotecas habilitadas. O fluxo [portable-regression](.github/workflows/portable-regression.yml) mostra como incluir Lua e miniz. Os testes de mídia com FFmpeg estão em [cloud360-catalog](.github/workflows/cloud360-catalog.yml).
+
+Para verificar a prévia web com Node.js, execute `node --test IPTV/Cloud360/preview/tests/catalog.test.mjs`. Com Playwright e Chromium instalados, `node Tests/WebInteractionTest.cjs` verifica a navegação, as preferências, as capas, a loja simulada e o XMLTV em 390 e 1280 pixels. A variável opcional `CHROMIUM_PATH` seleciona um executável local. O teste usa recursos locais e dispensa o Xbox.
+
+Para o controle remoto, siga o [guia de testes e compilação do Android](Android/README.md#apk-de-teste).
+
 ## Documentação
 
 [Arquitetura modular e estrutura de instalação](Platform/Xbox360/docs/ARCHITECTURE.md) · [Importação Nexus](Platform/Xbox360/docs/NEXUS-IMPORT.md)

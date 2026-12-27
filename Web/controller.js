@@ -18,10 +18,9 @@ function back() {
   const layer = inputLayer();
   if (layer.id === 'modal') return closeDetails();
   if (layer.classList.contains('modal')) {
-    layer.classList.remove('open');
-    layer.setAttribute('aria-hidden','true');
+    return closePanel(layer);
   } else if (layer === guide) {
-    toggleGuide(false);
+    return toggleGuide(false);
   } else {
     show('home');
   }
@@ -51,8 +50,14 @@ function moveFocus(x, y) {
 
 function shortcut(key) {
   if (key === 'back') return back();
-  if (key === 'guide') { if (inputLayer().classList.contains('modal')) return; toggleGuide(); if (!guide.classList.contains('open')) focusIn(inputLayer()); return; }
-  if (key === 'select') { document.activeElement?.click(); return; }
+  if (key === 'guide') { if (inputLayer().classList.contains('modal')) return; toggleGuide(); return; }
+  if (key === 'select') {
+    const layer = inputLayer();
+    if (!layer.contains(document.activeElement)) return focusIn(layer);
+    document.activeElement.click();
+    return;
+  }
+  if (inputLayer().classList.contains('modal') && inputLayer().id !== 'modal') return;
   if (key === 'favorite') {
     if (inputLayer().id === 'modal') return document.getElementById('favorite').click();
     const card = document.activeElement.closest('[data-game]');
@@ -80,6 +85,16 @@ const arrows = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0
 document.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.key === 'Escape') { event.preventDefault(); back(); return; }
+  const layer=inputLayer();
+  if (event.key==='Tab' && (layer===guide||layer.classList.contains('modal'))) {
+    const list=[...layer.querySelectorAll('button,input,select,a[href]')].filter(el=>!el.disabled&&el.getClientRects().length);
+    const edge=event.shiftKey?list[0]:list.at(-1);
+    if(!layer.contains(document.activeElement)||document.activeElement===edge){
+      event.preventDefault();
+      (event.shiftKey?list.at(-1):list[0])?.focus();
+    }
+    return;
+  }
   if (event.target.matches('input,textarea,select,[contenteditable=true]')) return;
   const direction = arrows[event.key];
   if (direction) { event.preventDefault(); moveFocus(...direction); return; }
@@ -91,14 +106,15 @@ let previous = [], padIndex = -1;
 function pollPad() {
   if (!document.hidden) {
     let pads;
-    try { pads = navigator.getGamepads?.(); } catch { return; }
+    try { pads = navigator.getGamepads?.(); } catch { pads = []; }
     const pad = pads && Array.from(pads).find(p => p && p.mapping === 'standard');
     if (pad) {
       const down = Array.from(pad.buttons, button => button.pressed);
       down[12] ||= pad.axes[1] < -.6; down[13] ||= pad.axes[1] > .6;
       down[14] ||= pad.axes[0] < -.6; down[15] ||= pad.axes[0] > .6;
+      down[10] ||= down[9];
       if (pad.index !== padIndex) previous = down;
-      [[0,'select'],[1,'back'],[2,'favorite'],[3,'refresh'],[9,'guide']].forEach(([i,command]) => {
+      [[0,'select'],[1,'back'],[2,'favorite'],[3,'refresh'],[10,'guide']].forEach(([i,command]) => {
         if (down[i] && !previous[i]) shortcut(command);
       });
       [[12,0,-1],[13,0,1],[14,-1,0],[15,1,0]].forEach(([i,x,y]) => {
@@ -106,7 +122,7 @@ function pollPad() {
       });
       previous = down; padIndex = pad.index;
     } else { previous = []; padIndex = -1; }
-  }
+  } else { previous=[]; padIndex=-1; }
   requestAnimationFrame(pollPad);
 }
 
@@ -115,7 +131,7 @@ homeIptv.addEventListener('click', async event => {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   if (location.protocol === 'file:') {
     event.preventDefault();
-    toast('Para abrir o IPTV, execute python -m http.server 8080 na raiz do AuroraX e acesse /Web/.');
+    toast('Para abrir o IPTV, execute python -m http.server 8080 na raiz do Infinity360 e acesse /Web/.');
     return;
   }
   if (/(?:^|\/)Web\/(?:index\.html)?$/i.test(location.pathname)) return;
@@ -125,7 +141,7 @@ homeIptv.addEventListener('click', async event => {
     const response = await fetch(homeIptv.href, {method:'HEAD'});
     if (!response.ok && response.status !== 405 && response.status !== 501) throw new Error();
     location.assign(homeIptv.href);
-  } catch { toast('Sirva a raiz do AuroraX com python -m http.server 8080 e abra /Web/.'); }
+  } catch { toast('Sirva a raiz do Infinity360 com python -m http.server 8080 e abra /Web/.'); }
 });
 if (new URLSearchParams(location.search).get('focus') === 'iptv') homeOrigin = homeIptv;
 homeOrigin.focus({preventScroll:true});

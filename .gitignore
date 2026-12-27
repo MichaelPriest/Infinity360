@@ -5,3 +5,5 @@
 *.suo
 *.user
 *.xdb
+
+__pycache__/

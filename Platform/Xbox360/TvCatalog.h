@@ -22,10 +22,11 @@ public:
     TvCatalog();
     bool Load(const std::string& path);
     const std::vector<TvItem>& Items() const { return items_; }
+    size_t Skipped() const { return skipped_; }
     bool Limited() const { return limited_; }
 private:
     std::vector<TvItem> items_;
-    size_t textBytes_;
+    size_t textBytes_, skipped_;
     bool limited_;
     static int Append(const CloudItem* item, void* self);
 };

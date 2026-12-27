@@ -24,15 +24,18 @@ public final class MainActivity extends AppCompatActivity {
     private EditText consoleIp,phoneIp,key;
     private TextView status,monitor,catalogResult,downloads,storeResult;
     private LinearLayout downloadCards,deviceCards;
-    private TextView deviceStatus;
+    private TextView deviceStatus,downloadHistory;
     private EditText storeQuery;
     private LinearLayout storeCards;
-    private int storeNext=-1;
+    private final CatalogPages storePages=new CatalogPages(), catalogPages=new CatalogPages();
+    private Pager catalogPager,storePager,downloadPager;
+    private int downloadOffset,downloadNext=-1;
+    private long sessionGeneration;
+    private MaterialSwitch autoRefresh;
     private String storeActiveQuery="";
     private LinearLayout catalogCards;
     private EditText catalogQuery;
     private boolean tvCatalog=false;
-    private int catalogNext=-1;
     private String activeQuery="";
     private LinearLayout content;
     private final LinearLayout[] screens=new LinearLayout[6];
@@ -60,6 +63,35 @@ public final class MainActivity extends AppCompatActivity {
     private void updateDownloadPolling(){
         pollHandler.removeCallbacks(downloadPoll);
         if(foreground&&autoDownloads&&activeScreen==2)pollHandler.postDelayed(downloadPoll,5000);
+    }
+    private final class Pager {
+        final LinearLayout row=new LinearLayout(MainActivity.this);
+        final Button back,forward;
+        final TextView position=text("",14,MUTED);
+
+        Pager(Runnable previous,Runnable next){
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            back=button(getString(R.string.previous_page),PANEL,previous);
+            forward=button(getString(R.string.next_page),PANEL,next);
+            row.addView(back,new LinearLayout.LayoutParams(0,-2,1));
+            position.setPadding(dp(8),0,dp(8),0);
+            row.addView(position);
+            row.addView(forward,new LinearLayout.LayoutParams(0,-2,1));
+            content.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            hide();
+        }
+        void hide(){row.setVisibility(View.GONE);}
+        void show(int page,boolean more){
+            position.setText(getString(R.string.page_number,page));
+            back.setEnabled(page>1);
+            forward.setEnabled(more);
+            row.setVisibility(page>1||more?View.VISIBLE:View.GONE);
+        }
+    }
+    private void revealResults(View heading){
+        heading.post(()->{
+            if(heading.isShown())scroll.smoothScrollTo(0,heading.getTop());
+        });
     }
     private void showScreen(int index){
         activeScreen=index;
@@ -110,7 +142,7 @@ public final class MainActivity extends AppCompatActivity {
         content.addView(button(getString(R.string.session_disconnect),PANEL,this::disconnectSession),new LinearLayout.LayoutParams(-1,-2));
         android.text.TextWatcher credentialWatcher=new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
-            public void onTextChanged(CharSequence s,int start,int before,int count){verifiedAt=0;verifiedHost="";verifiedKey="";metricReady=false;metricHost="";metricKey="";updateConnectionState();updateHomeConsole();}
+            public void onTextChanged(CharSequence s,int start,int before,int count){resetSession();}
             public void afterTextChanged(android.text.Editable e){}
         };consoleIp.addTextChangedListener(credentialWatcher);key.addTextChangedListener(credentialWatcher);
         content=screen(root,2);
@@ -124,34 +156,39 @@ public final class MainActivity extends AppCompatActivity {
         label(getString(R.string.downloads));
         downloads=text(getString(R.string.no_query),14,TEXT);downloads.setPadding(dp(14),dp(14),dp(14),dp(14));content.addView(downloads);
         content.addView(button(getString(R.string.query_queue),PANEL,()->refreshDownloads()),new LinearLayout.LayoutParams(-1,-2));
-        MaterialSwitch auto=new MaterialSwitch(this);auto.setText(getString(R.string.auto_refresh));auto.setChecked(false);
-        auto.setOnCheckedChangeListener((view,enabled)->{autoDownloads=enabled;updateDownloadPolling();});
-        content.addView(auto);
-        content.addView(button(getString(R.string.start_queue),ACCENT,()->confirmQueueCommand("storestart","Iniciar ou retomar a fila do Xbox?","Os pacotes autorizados serão processados pelo downloader nativo. A fila para em caso de falha ou pausa.")),new LinearLayout.LayoutParams(-1,-2));
-        content.addView(button(getString(R.string.pause_download),PANEL,()->confirmQueueCommand("storepause","Pausar o download atual?","O console tentará preservar o arquivo parcial para retomar depois.")),new LinearLayout.LayoutParams(-1,-2));
+        autoRefresh=new MaterialSwitch(this);autoRefresh.setText(getString(R.string.auto_refresh));autoRefresh.setChecked(false);
+        autoRefresh.setOnCheckedChangeListener((view,enabled)->{autoDownloads=enabled;updateDownloadPolling();});
+        content.addView(autoRefresh);
+        content.addView(button(getString(R.string.start_queue),ACCENT,()->confirmQueueCommand("storestart",getString(R.string.queue_start_title),getString(R.string.queue_start_note))),new LinearLayout.LayoutParams(-1,-2));
+        content.addView(button(getString(R.string.pause_download),PANEL,()->confirmQueueCommand("storepause",getString(R.string.queue_pause_title),getString(R.string.queue_pause_note))),new LinearLayout.LayoutParams(-1,-2));
         downloadCards=new LinearLayout(this);downloadCards.setOrientation(LinearLayout.VERTICAL);content.addView(downloadCards);
+        downloadPager=new Pager(()->loadDownloads(downloadOffset-RemoteProtocol.DOWNLOAD_PAGE,true),
+            ()->loadDownloads(downloadNext,true));
+        downloadHistory=text("",14,MUTED);
+        downloadHistory.setPadding(dp(12),dp(12),dp(12),dp(12));
+        content.addView(downloadHistory);
         content=screen(root,1);
         label(getString(R.string.library));
         catalogQuery=field(getString(R.string.search_catalog),InputType.TYPE_CLASS_TEXT);
         LinearLayout catalogTabs=new LinearLayout(this);catalogTabs.setOrientation(LinearLayout.HORIZONTAL);
-        Button games=button(getString(R.string.query_games),ACCENT,()->{tvCatalog=false;loadCatalog(false,true);});
-        Button channels=button(getString(R.string.query_channels),PANEL,()->{tvCatalog=true;loadCatalog(true,true);});
+        Button games=button(getString(R.string.query_games),ACCENT,()->loadCatalog(false,0));
+        Button channels=button(getString(R.string.query_channels),PANEL,()->loadCatalog(true,0));
         catalogTabs.addView(games,new LinearLayout.LayoutParams(0,-2,1));catalogTabs.addView(channels,new LinearLayout.LayoutParams(0,-2,1));content.addView(catalogTabs);
-        searchAction(catalogQuery,()->loadCatalog(tvCatalog,true));
+        searchAction(catalogQuery,()->loadCatalog(tvCatalog,0));
         catalogResult=text(getString(R.string.no_query),15,TEXT);catalogResult.setPadding(dp(14),dp(14),dp(14),dp(14));content.addView(catalogResult);
         catalogCards=new LinearLayout(this);catalogCards.setOrientation(LinearLayout.VERTICAL);content.addView(catalogCards);
-        content.addView(button(getString(R.string.next_page),PANEL,()->loadCatalog(tvCatalog,false)),new LinearLayout.LayoutParams(-1,-2));
+        catalogPager=new Pager(()->loadCatalog(tvCatalog,catalogPages.previous()),()->loadCatalog(tvCatalog,catalogPages.next()));
         content=screen(root,4);
         label("INFINITY Store");
         deviceStatus=text("Destino: consulte os dispositivos do Xbox.",14,MUTED);content.addView(deviceStatus);
         content.addView(button(getString(R.string.query_disks),PANEL,()->loadDevices()),new LinearLayout.LayoutParams(-1,-2));
         deviceCards=new LinearLayout(this);deviceCards.setOrientation(LinearLayout.VERTICAL);content.addView(deviceCards);
-        storeQuery=field("Buscar nome ou categoria (game, xbla, homebrew...)",InputType.TYPE_CLASS_TEXT);
-        content.addView(button(getString(R.string.query_store),ACCENT,()->loadStore(true)),new LinearLayout.LayoutParams(-1,-2));
-        searchAction(storeQuery,()->loadStore(true));
+        storeQuery=field(getString(R.string.search_store),InputType.TYPE_CLASS_TEXT);
+        content.addView(button(getString(R.string.query_store),ACCENT,()->loadStore(0)),new LinearLayout.LayoutParams(-1,-2));
+        searchAction(storeQuery,()->loadStore(0));
         storeResult=text("Catálogo autorizado do console. Nenhum pacote é baixado no celular.",14,MUTED);content.addView(storeResult);
         storeCards=new LinearLayout(this);storeCards.setOrientation(LinearLayout.VERTICAL);content.addView(storeCards);
-        content.addView(button(getString(R.string.next_page),PANEL,()->loadStore(false)),new LinearLayout.LayoutParams(-1,-2));
+        storePager=new Pager(()->loadStore(storePages.previous()),()->loadStore(storePages.next()));
         content.addView(button(getString(R.string.follow_downloads),PANEL,()->{showScreen(2);refreshDownloads();}),new LinearLayout.LayoutParams(-1,-2));
         content=screen(root,0);
         LinearLayout modes=new LinearLayout(this);modes.setOrientation(LinearLayout.HORIZONTAL);
@@ -187,7 +224,7 @@ public final class MainActivity extends AppCompatActivity {
         content.addView(button(getString(R.string.find_phone),PANEL,()->findLocalIp()),new LinearLayout.LayoutParams(-1,-2));
         content.addView(button(getString(R.string.find_xbox),ACCENT,()->discoverConsole()),new LinearLayout.LayoutParams(-1,-2));
         content.addView(button(getString(R.string.export_pair),PANEL,()->exportPairing()),new LinearLayout.LayoutParams(-1,-2));
-        content.addView(button(getString(R.string.new_key),PANEL,()->{key.setText(RemoteProtocol.newKey());status.setText("Nova chave gerada. Copie a configuração para o console.");}),new LinearLayout.LayoutParams(-1,-2));
+        content.addView(button(getString(R.string.new_key),PANEL,()->{key.setText(RemoteProtocol.newKey());status.setText(R.string.key_generated);}),new LinearLayout.LayoutParams(-1,-2));
         content.addView(button(getString(R.string.copy_config),PANEL,()->copyConfig()),new LinearLayout.LayoutParams(-1,-2));
         TextView note=text("Salve as duas linhas em cloud360-remote.txt na pasta de dados do Xbox. Para navegar na dashboard, crie enable-dashboard-remote.txt com ENABLE-DASHBOARD-REMOTE e reinicie a dashboard. HTTP local sem criptografia: use somente Wi-Fi confiável. A chave fica apenas na memória do aplicativo.",13,MUTED);note.setPadding(0,dp(12),0,0);content.addView(note);
         content.addView(button(getString(R.string.about_remote),PANEL,this::aboutRemote),new LinearLayout.LayoutParams(-1,-2));
@@ -229,12 +266,51 @@ public final class MainActivity extends AppCompatActivity {
         if(!sessionMatches(host,secret))return;
         verifiedAt=success?android.os.SystemClock.elapsedRealtime():0;verifiedHost=success?host:"";verifiedKey=success?secret:"";updateConnectionState();
     }
+    private void clearStore(){
+        storePages.clear();
+        downloadOffset=0;
+        downloadNext=-1;
+        storePager.hide();
+        downloadPager.hide();
+        storeCards.removeAllViews();
+        deviceCards.removeAllViews();
+        downloadCards.removeAllViews();
+        storeResult.setText(R.string.no_query);
+        downloads.setText(R.string.no_query);
+        downloadHistory.setText("");
+        deviceStatus.setText(R.string.no_query);
+    }
+    private void resetSession(){
+        ++sessionGeneration;
+        verifiedAt=0;
+        metricReady=false;
+        verifiedHost=verifiedKey=metricHost=metricKey="";
+        if(autoRefresh!=null)autoRefresh.setChecked(false);
+        if(catalogPager!=null){
+            catalogPages.clear();
+            catalogPager.hide();
+            catalogCards.removeAllViews();
+            catalogResult.setText(R.string.no_query);
+            monitor.setText(R.string.no_readings);
+            activeQuery=storeActiveQuery="";
+            clearStore();
+        }
+        status.setText(R.string.connect_hint);
+        updateConnectionState();
+        updateHomeConsole();
+    }
+    private boolean finishRequest(long generation){
+        if(isDestroyed())return false;
+        busy=false;
+        requestProgress.setVisibility(View.GONE);
+        return generation==sessionGeneration;
+    }
     private void disconnectSession(){
-        if(busy)return;
-        key.setText("");phoneIp.setText("");metricReady=false;verifiedAt=0;verifiedHost="";verifiedKey="";metricHost="";metricKey="";
-        catalogNext=-1;storeNext=-1;catalogCards.removeAllViews();storeCards.removeAllViews();deviceCards.removeAllViews();downloadCards.removeAllViews();
-        catalogResult.setText(R.string.no_query);storeResult.setText(R.string.no_query);downloads.setText(R.string.no_query);monitor.setText(R.string.no_readings);deviceStatus.setText(R.string.no_query);
-        status.setText(R.string.session_disconnected);updateConnectionState();updateHomeConsole();
+        key.setText("");
+        phoneIp.setText("");
+        catalogQuery.setText("");
+        storeQuery.setText("");
+        status.setText(R.string.session_disconnected);
     }
     private void aboutRemote(){
         String version="";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
@@ -250,7 +326,7 @@ public final class MainActivity extends AppCompatActivity {
         String ip=consoleIp.getText().toString().trim();
         boolean valid=RemoteProtocol.privateIp(ip)&&RemoteProtocol.validKey(key.getText().toString().trim());
         boolean verified=valid&&metricReady&&ip.equals(metricHost)&&key.getText().toString().trim().equals(metricKey);
-        homeConsole.setText((verified?getString(R.string.home_last_verified):getString(valid?R.string.home_ready:R.string.home_not_paired))+"\n"+(ip.isEmpty()?getString(R.string.home_no_ip):ip));
+        homeConsole.setText(getString(R.string.home_connection,verified?getString(R.string.home_last_verified):getString(valid?R.string.home_ready:R.string.home_not_paired),ip.isEmpty()?getString(R.string.home_no_ip):ip));
         if(!verified&&homeMetrics!=null)homeMetrics.setText(getString(R.string.no_readings));
     }
     private void homeTile(LinearLayout row,int icon,int title,Runnable action){
@@ -282,7 +358,7 @@ public final class MainActivity extends AppCompatActivity {
         LinearLayout row1=new LinearLayout(this),row2=new LinearLayout(this),row3=new LinearLayout(this);
         homeTile(row1,R.drawable.nav_control,R.string.nav_control,()->{showScreen(0);setControlMode(false);});
         homeTile(row1,R.drawable.nav_tv,R.string.home_iptv,()->{showScreen(0);setControlMode(true);});
-        homeTile(row2,R.drawable.nav_catalog,R.string.home_library,()->{showScreen(1);loadCatalog(false,true);});
+        homeTile(row2,R.drawable.nav_catalog,R.string.home_library,()->{showScreen(1);loadCatalog(false,0);});
         homeTile(row2,R.drawable.nav_store,R.string.nav_store,()->showScreen(4));
         homeTile(row3,R.drawable.nav_folder,R.string.ftp_title,this::openFtp);
         homeTile(row3,R.drawable.nav_download,R.string.home_downloads,()->{showScreen(2);refreshDownloads();});
@@ -300,7 +376,7 @@ public final class MainActivity extends AppCompatActivity {
         StringBuilder out=new StringBuilder(data.optString("mode").equals("iptv")?"Modo IPTV":"Modo dashboard");
         out.append("\nJogos: ").append(data.getLong("games")).append("  |  Apps: ").append(data.getLong("apps"));
         out.append("\nNotificações não lidas: ").append(data.getLong("notifications"));
-        out.append("\nTransferências: ").append(data.getBoolean("transfer_active")?"Ativas":"Sem atividade");
+        out.append("\nTransferências: ").append(data.getBoolean("transfer_active")?"Ativas":getString(R.string.transfer_idle));
         out.append("\nEtapas na fila local: ").append(data.getLong("queue_steps"));
         out.append("\nRAM física: ").append(size(data,"memory_total"));
         out.append("\nRAM disponível ao título: ").append(size(data,"memory_title_free"));
@@ -314,15 +390,16 @@ public final class MainActivity extends AppCompatActivity {
         for(int i=0;i<Math.min(16,disks.length());i++){org.json.JSONObject d=disks.getJSONObject(i);out.append("\nUnidade ").append(d.getInt("slot")).append(": ").append(size(d,"free")).append(" livres / ").append(size(d,"capacity"));}
         return out.toString();
     }
-    private void loadCatalog(boolean tv,boolean reset){
+    private void loadCatalog(boolean tv,int requested){
         if(busy)return;
         String ip=consoleIp.getText().toString().trim(),secret=key.getText().toString().trim();
-        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText("Confira o IP e a chave.");return;}
-        if(!reset&&catalogNext<0){status.setText("Fim da consulta. Faça uma nova busca.");return;}
-        final int offset=reset?0:catalogNext;
-        final String query=reset?catalogQuery.getText().toString().trim():activeQuery;
-        if(query.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>64){status.setText("Busca limitada a 64 bytes.");return;}
-        busy=true;status.setText("Consultando catálogo...");
+        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText(R.string.check_address);return;}
+        if(requested<0)return;
+        final String query=catalogQuery.getText().toString().trim();
+        final int offset=tv==tvCatalog&&query.equals(activeQuery)?requested:0;
+        if(query.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>64){status.setText(R.string.query_too_long);return;}
+        final long generation=sessionGeneration;
+        busy=true;status.setText(R.string.loading_catalog);
         worker.execute(()->{
             String result;int next=-1;boolean success=false;org.json.JSONArray data=new org.json.JSONArray();
             try{
@@ -331,14 +408,25 @@ public final class MainActivity extends AppCompatActivity {
                 org.json.JSONArray rows=page.getJSONArray("items");if(rows.length()>16)throw new java.io.IOException("Página inválida");
                 data=rows;
                 if(!page.isNull("next")){next=page.getInt("next");if(next<=offset||next>999999)throw new java.io.IOException("Cursor inválido");}
-                result=(tv?"TV ao vivo":"Biblioteca de jogos")+" • "+rows.length()+" resultados nesta página";success=true;
-            }catch(Exception e){result="Consulta indisponível. Confira a conexão e a versão da dashboard.";}
+                result=getString(R.string.catalog_summary,getString(tv?R.string.tv_live:R.string.home_library),rows.length());success=true;
+            }catch(Exception e){result=getString(R.string.catalog_failed);}
             final String message=result;final int cursor=next;final boolean ok=success;final org.json.JSONArray items=data;
-            runOnUiThread(()->{if(isDestroyed())return;busy=false;catalogResult.setText(message);renderCatalog(items,tv,ok,ip,secret);catalogNext=ok?cursor:-1;tvCatalog=tv;activeQuery=query;status.setText(ok?(cursor<0?"Fim da consulta.":"Página recebida."):"Falha na consulta.");});
+            runOnUiThread(()->{
+                if(!finishRequest(generation))return;
+                if(!ok){status.setText(message);return;}
+                catalogPages.received(offset,cursor);
+                tvCatalog=tv;
+                activeQuery=query;
+                catalogResult.setText(items.length()==0?getString(cursor<0?R.string.no_matches:R.string.more_matches):message);
+                renderCatalog(items,tv,ip,secret);
+                catalogPager.show(catalogPages.number(),cursor>=0);
+                revealResults(catalogResult);
+                status.setText(cursor<0?R.string.end_results:R.string.page_received);
+            });
         });
     }
-    private void renderCatalog(org.json.JSONArray items,boolean tv,boolean ok,String ip,String secret){
-        catalogCards.removeAllViews();if(!ok)return;
+    private void renderCatalog(org.json.JSONArray items,boolean tv,String ip,String secret){
+        catalogCards.removeAllViews();
         for(int i=0;i<items.length();i++){
             org.json.JSONObject item=items.optJSONObject(i);if(item==null)continue;
             LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);NativeUi.separated(this,card);card.setPadding(dp(12),dp(12),dp(12),dp(12));
@@ -347,29 +435,30 @@ public final class MainActivity extends AppCompatActivity {
             TextView title=text((item.optBoolean("favorite")?"★ ":"")+name,18,TEXT);title.setTypeface(null,Typeface.BOLD);card.addView(title);
             if(!tv&&id.matches("[1-9][0-9]{0,19}")){
                 ImageView cover=new ImageView(this);cover.setScaleType(ImageView.ScaleType.FIT_CENTER);cover.setVisibility(View.GONE);card.addView(cover,new LinearLayout.LayoutParams(-1,dp(150)));
-                card.addView(button("Carregar capa",PANEL,()->loadArt(id,ip,secret,cover,false)));
+                card.addView(button(getString(R.string.load_cover),PANEL,()->loadArt(id,ip,secret,cover,false)));
             }
             if(tv){
                 card.addView(text(item.optString("group"),13,MUTED));
-                if(!item.optString("current").isEmpty())card.addView(text("Agora: "+item.optString("current"),14,ACCENT));
-                if(!item.optString("next").isEmpty())card.addView(text("A seguir: "+item.optString("next"),14,MUTED));
+                if(!item.optString("current").isEmpty())card.addView(text(getString(R.string.tv_now,item.optString("current")),14,ACCENT));
+                if(!item.optString("next").isEmpty())card.addView(text(getString(R.string.tv_next,item.optString("next")),14,MUTED));
                 if(id.matches("[1-9][0-9]{0,19}")){
                     ImageView logo=new ImageView(this);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);logo.setVisibility(View.GONE);card.addView(logo,new LinearLayout.LayoutParams(-1,dp(88)));
-                    Button load=button("Carregar logotipo",PANEL,()->loadArt(id,ip,secret,logo,true));card.addView(load);
+                    Button load=button(getString(R.string.load_logo),PANEL,()->loadArt(id,ip,secret,logo,true));card.addView(load);
                 }
-                if(id.matches("[1-9][0-9]{0,19}"))card.addView(button("Assistir no Xbox",ACCENT,()->{
-                    if(!consoleIp.getText().toString().trim().equals(ip)||!key.getText().toString().trim().equals(secret)){status.setText("Conexão alterada. Consulte novamente.");return;}
-                    new MaterialAlertDialogBuilder(this).setTitle("Trocar canal?").setMessage(name).setNegativeButton(getString(R.string.cancel),null).setPositiveButton("Assistir",(d,w)->send("tune/"+id)).show();
+                if(id.matches("[1-9][0-9]{0,19}"))card.addView(button(getString(R.string.watch_on_console),ACCENT,()->{
+                    if(!consoleIp.getText().toString().trim().equals(ip)||!key.getText().toString().trim().equals(secret)){status.setText(R.string.connection_changed);return;}
+                    new MaterialAlertDialogBuilder(this).setTitle(getString(R.string.switch_channel)).setMessage(name).setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.watch),(d,w)->send("tune/"+id)).show();
                 }));
             }
         }
     }
     private void loadArt(String id,String ip,String secret,ImageView target,boolean tv){
         if(busy)return;
-        if(!consoleIp.getText().toString().trim().equals(ip)||!key.getText().toString().trim().equals(secret)){status.setText("Conexão alterada. Consulte novamente.");return;}
-        busy=true;status.setText("Consultando imagem local...");
+        if(!consoleIp.getText().toString().trim().equals(ip)||!key.getText().toString().trim().equals(secret)){status.setText(R.string.connection_changed);return;}
+        final long generation=sessionGeneration;
+        busy=true;status.setText(R.string.loading_image);
         worker.execute(()->{
-            android.graphics.Bitmap bitmap=null;String result="Imagem local indisponível.";
+            android.graphics.Bitmap bitmap=null;String result=getString(R.string.image_missing);
             try{
                 org.json.JSONObject obj=new org.json.JSONObject(RemoteProtocol.art(ip,secret,id,tv));
                 final int width=tv?32:20,height=tv?18:30;
@@ -378,18 +467,19 @@ public final class MainActivity extends AppCompatActivity {
                     int[] pixels=new int[width*height];for(int i=0;i<pixels.length;i++){
                         int p=i*8;int r=Integer.parseInt(raw.substring(p,p+2),16),g=Integer.parseInt(raw.substring(p+2,p+4),16),b=Integer.parseInt(raw.substring(p+4,p+6),16),a=Integer.parseInt(raw.substring(p+6,p+8),16);
                         pixels[i]=android.graphics.Color.argb(a,r,g,b);}
-                    bitmap=android.graphics.Bitmap.createBitmap(pixels,width,height,android.graphics.Bitmap.Config.ARGB_8888);result="Imagem recebida.";
+                    bitmap=android.graphics.Bitmap.createBitmap(pixels,width,height,android.graphics.Bitmap.Config.ARGB_8888);result=getString(R.string.image_loaded);
                 }
-            }catch(Exception e){result="Falha ao consultar imagem.";}
+            }catch(Exception e){result=getString(R.string.image_failed);}
             final android.graphics.Bitmap image=bitmap;final String message=result;
-            runOnUiThread(()->{if(isDestroyed())return;busy=false;if(image!=null&&target.isAttachedToWindow()){target.setImageBitmap(image);target.setVisibility(View.VISIBLE);}status.setText(message);});
+            runOnUiThread(()->{if(!finishRequest(generation))return;if(image!=null&&target.isAttachedToWindow()){target.setImageBitmap(image);target.setVisibility(View.VISIBLE);}status.setText(message);});
         });
     }
     private void loadDevices(){
         if(busy)return;
         final String ip=consoleIp.getText().toString().trim(),secret=key.getText().toString().trim();
-        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText("Confira IP e chave.");return;}
-        busy=true;status.setText("Consultando armazenamento...");
+        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText(R.string.check_address);return;}
+        final long generation=sessionGeneration;
+        busy=true;status.setText(R.string.loading_storage);
         worker.execute(()->{
             org.json.JSONArray rows=new org.json.JSONArray();String selected="";boolean ok=false;
             try{
@@ -399,37 +489,38 @@ public final class MainActivity extends AppCompatActivity {
                 selected=obj.getString("selected");ok=true;
             }catch(Exception e){}
             final org.json.JSONArray data=rows;final String current=selected;final boolean success=ok;
-            runOnUiThread(()->{if(isDestroyed())return;busy=false;deviceCards.removeAllViews();
-                deviceStatus.setText(success?"Destino selecionado: "+current:"Armazenamento indisponível.");
+            runOnUiThread(()->{if(!finishRequest(generation))return;deviceCards.removeAllViews();
+                deviceStatus.setText(success?getString(R.string.storage_selected,current):getString(R.string.storage_missing));
                 if(success)for(int i=0;i<data.length();i++){
                     org.json.JSONObject item=data.optJSONObject(i);if(item==null)continue;
                     final String id=item.optString("id"),label=item.optString("label");
                     if(!id.matches("local|hdd|usb[012]"))continue;
                     LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);NativeUi.separated(this,card);card.setPadding(dp(12),dp(12),dp(12),dp(12));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,0);deviceCards.addView(card,lp);
-                    card.addView(text(label+(id.equals(current)?" • Selecionado":""),16,TEXT));
+                    card.addView(text(id.equals(current)?getString(R.string.device_current,label):label,16,TEXT));
                     if(item.optBoolean("available")){
                         long free=item.optLong("free",0),capacity=item.optLong("capacity",0);
-                        card.addView(text(android.text.format.Formatter.formatFileSize(this,Math.max(0,free))+" livres / "+android.text.format.Formatter.formatFileSize(this,Math.max(0,capacity)),14,MUTED));
-                        if(!id.equals(current))card.addView(button("Selecionar destino",ACCENT,()->{
-                            if(!ip.equals(consoleIp.getText().toString().trim())||!secret.equals(key.getText().toString().trim())){status.setText("Conexão alterada. Consulte novamente.");return;}
-                            confirmQueueCommand("storedevice/"+id,"Selecionar "+label+"?","A fila atual permanece no dispositivo anterior. Consulte novamente a loja e os downloads.");
+                        card.addView(text(getString(R.string.device_space,android.text.format.Formatter.formatFileSize(this,Math.max(0,free)),android.text.format.Formatter.formatFileSize(this,Math.max(0,capacity))),14,MUTED));
+                        if(!id.equals(current))card.addView(button(getString(R.string.storage_pick),ACCENT,()->{
+                            if(!ip.equals(consoleIp.getText().toString().trim())||!secret.equals(key.getText().toString().trim())){status.setText(R.string.connection_changed);return;}
+                            confirmQueueCommand("storedevice/"+id,getString(R.string.device_change,label),getString(R.string.device_change_note));
                         }));
-                    }else card.addView(text("Indisponível ou não preparado",13,MUTED));
+                    }else card.addView(text(getString(R.string.storage_not_ready),13,MUTED));
                 }
-                status.setText(success?"Dispositivos recebidos.":"Falha na consulta.");
+                status.setText(success?getString(R.string.device_results):getString(R.string.device_failure));
             });
         });
     }
-    private void loadStore(boolean reset){
+    private void loadStore(int requested){
         if(busy)return;
         String ip=consoleIp.getText().toString().trim(),secret=key.getText().toString().trim();
-        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText("Confira IP e chave.");return;}
-        if(!reset&&storeNext<0){status.setText("Fim do catálogo. Faça nova busca.");return;}
-        final int offset=reset?0:storeNext;
-        final String query=reset?storeQuery.getText().toString().trim():storeActiveQuery;
-        if(query.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>64){status.setText("Busca limitada a 64 bytes.");return;}
-        busy=true;status.setText("Consultando INFINITY Store...");
+        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText(R.string.check_address);return;}
+        if(requested<0)return;
+        final String query=storeQuery.getText().toString().trim();
+        final int offset=query.equals(storeActiveQuery)?requested:0;
+        if(query.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>64){status.setText(R.string.query_too_long);return;}
+        final long generation=sessionGeneration;
+        busy=true;status.setText(R.string.loading_store);
         worker.execute(()->{
             org.json.JSONArray rows=new org.json.JSONArray();int next=-1;boolean ok=false;
             try{
@@ -440,37 +531,45 @@ public final class MainActivity extends AppCompatActivity {
                 ok=true;
             }catch(Exception e){}
             final org.json.JSONArray data=rows;final int cursor=next;final boolean success=ok;
-            runOnUiThread(()->{if(isDestroyed())return;busy=false;storeCards.removeAllViews();storeNext=success?cursor:-1;storeActiveQuery=query;
-                storeResult.setText(success?data.length()+" itens nesta página":"Loja indisponível. Confira a conexão e a versão.");
-                if(success)for(int i=0;i<data.length();i++){
+            runOnUiThread(()->{
+                if(!finishRequest(generation))return;
+                if(!success){status.setText(R.string.store_unavailable);return;}
+                storeCards.removeAllViews();
+                storePages.received(offset,cursor);
+                storeActiveQuery=query;
+                storePager.show(storePages.number(),cursor>=0);
+                storeResult.setText(data.length()==0?getString(cursor<0?R.string.no_matches:R.string.more_matches):
+                    getString(R.string.page_items,data.length()));
+                revealResults(storeResult);
+                for(int i=0;i<data.length();i++){
                     org.json.JSONObject item=data.optJSONObject(i);if(item==null)continue;
                     final String id=item.optString("id"),name=item.optString("name");
                     LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);NativeUi.separated(this,card);card.setPadding(dp(12),dp(12),dp(12),dp(12));
                     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,0);storeCards.addView(card,lp);
                     TextView title=text(name,18,TEXT);title.setTypeface(null,Typeface.BOLD);card.addView(title);
                     card.addView(text(item.optString("category")+" • "+item.optString("version")+" • "+android.text.format.Formatter.formatFileSize(this,Math.max(0,item.optLong("bytes"))),14,MUTED));
-                    if(item.optBoolean("queued"))card.addView(text("Na fila nativa",14,ACCENT));
+                    if(item.optBoolean("queued"))card.addView(text(getString(R.string.in_queue),14,ACCENT));
                     if(item.optBoolean("install_review")&&id.matches("[1-9][0-9]{0,19}")){
-                        card.addView(text("Pacote local disponível para revisão",14,ACCENT));
-                        card.addView(button("Revisar instalação no Xbox",ACCENT,()->{
-                            if(!ip.equals(consoleIp.getText().toString().trim())||!secret.equals(key.getText().toString().trim())){status.setText("Conexão alterada. Consulte novamente.");return;}
-                            confirmQueueCommand("storeinstall/"+id,"Abrir instalação de "+name+" no Xbox?","A ficha será aberta no console. Confirme a instalação com o controle físico; o celular não executará a instalação.");
+                        card.addView(text(getString(R.string.package_local),14,ACCENT));
+                        card.addView(button(getString(R.string.package_review),ACCENT,()->{
+                            if(!ip.equals(consoleIp.getText().toString().trim())||!secret.equals(key.getText().toString().trim())){status.setText(R.string.connection_changed);return;}
+                            confirmQueueCommand("storeinstall/"+id,getString(R.string.review_install,name),getString(R.string.review_note));
                         }));
                     }else if(item.optBoolean("package")&&id.matches("[1-9][0-9]{0,19}")){
-                        card.addView(button("Baixar no Xbox",ACCENT,()->confirmStore(ip,secret,id,name,true)));
-                        if(!item.optBoolean("queued"))card.addView(button("Adicionar à fila",PANEL,()->confirmStore(ip,secret,id,name,false)));
-                    }else card.addView(text("Apenas referência ou pacote incompatível",13,MUTED));
+                        card.addView(button(getString(R.string.queue_direct),ACCENT,()->confirmStore(ip,secret,id,name,true)));
+                        if(!item.optBoolean("queued"))card.addView(button(getString(R.string.queue_add),PANEL,()->confirmStore(ip,secret,id,name,false)));
+                    }else card.addView(text(getString(R.string.package_incompatible),13,MUTED));
                 }
-                status.setText(success?"Catálogo recebido.":"Falha na consulta.");
+                status.setText(cursor<0?R.string.end_results:R.string.page_received);
             });
         });
     }
     private void confirmStore(String ip,String secret,String id,String name,boolean now){
         if(busy)return;
-        if(!consoleIp.getText().toString().trim().equals(ip)||!key.getText().toString().trim().equals(secret)){status.setText("Conexão alterada. Consulte novamente.");return;}
-        new MaterialAlertDialogBuilder(this).setTitle(now?"Baixar diretamente no Xbox?":"Adicionar à fila do Xbox?")
-            .setMessage(name+"\nO destino é o armazenamento selecionado na loja do console. Nenhuma instalação automática será realizada.")
-            .setNegativeButton(getString(R.string.cancel),null).setPositiveButton(now?"Baixar":"Adicionar",(d,w)->{
+        if(!consoleIp.getText().toString().trim().equals(ip)||!key.getText().toString().trim().equals(secret)){status.setText(R.string.connection_changed);return;}
+        new MaterialAlertDialogBuilder(this).setTitle(now?getString(R.string.queue_add_now):getString(R.string.queue_add_later))
+            .setMessage(getString(R.string.download_note,name))
+            .setNegativeButton(getString(R.string.cancel),null).setPositiveButton(now?getString(R.string.download_action):getString(R.string.queue_add_action),(d,w)->{
                 if(consoleIp.getText().toString().trim().equals(ip)&&key.getText().toString().trim().equals(secret))
                     send((now?"storedownload/":"storequeue/")+id);
             }).show();
@@ -478,9 +577,9 @@ public final class MainActivity extends AppCompatActivity {
     private void confirmQueueCommand(String command,String title,String description){
         if(busy)return;
         final String ip=consoleIp.getText().toString().trim(),secret=key.getText().toString().trim();
-        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText("Confira IP e chave.");return;}
+        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText(R.string.check_address);return;}
         new MaterialAlertDialogBuilder(this).setTitle(title).setMessage(description).setNegativeButton(getString(R.string.cancel),null)
-            .setPositiveButton("Confirmar",(d,w)->{if(ip.equals(consoleIp.getText().toString().trim())&&secret.equals(key.getText().toString().trim()))send(command);}).show();
+            .setPositiveButton(getString(R.string.queue_confirm),(d,w)->{if(ip.equals(consoleIp.getText().toString().trim())&&secret.equals(key.getText().toString().trim()))send(command);}).show();
     }
     private void renderDownloadCards(org.json.JSONArray rows,String ip,String secret){
         downloadCards.removeAllViews();
@@ -490,72 +589,110 @@ public final class MainActivity extends AppCompatActivity {
             if(!id.matches("[1-9][0-9]{0,19}"))continue;
             LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);NativeUi.separated(this,card);card.setPadding(dp(12),dp(12),dp(12),dp(12));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,dp(8),0,0);downloadCards.addView(card,lp);
-            card.addView(text(name,16,TEXT));
+            card.addView(text((downloadOffset+i+1)+". "+name,16,TEXT));
             long total=row.optLong("total"),done=row.optLong("received");
+            String state=row.optString("state");
+            int label;
+            switch(state){
+                case "native_paused": label=R.string.partial_saved;break;
+                case "native_verified": case "verified": label=R.string.download_verified;break;
+                case "receiving": label=R.string.last_progress;break;
+                case "failed": label=R.string.download_failed;break;
+                default: label=R.string.no_progress;
+            }
+            card.addView(text(getString(label)+" · "+android.text.format.Formatter.formatFileSize(this,done)
+                +" / "+android.text.format.Formatter.formatFileSize(this,total),14,MUTED));
             ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgress(total>0?(int)Math.min(100,100.0*Math.max(0,done)/total):0);card.addView(progress);
-            card.addView(button("Priorizar download",ACCENT,()->{
-                if(!ip.equals(consoleIp.getText().toString().trim())||!secret.equals(key.getText().toString().trim())){status.setText("Conexão alterada. Consulte novamente.");return;}
-                confirmQueueCommand("storepriority/"+id,"Priorizar "+name+"?","O item irá para o início da fila. O downloader deve estar parado.");
+            card.addView(button(getString(R.string.queue_priority),ACCENT,()->{
+                if(!ip.equals(consoleIp.getText().toString().trim())||!secret.equals(key.getText().toString().trim())){status.setText(R.string.connection_changed);return;}
+                confirmQueueCommand("storepriority/"+id,getString(R.string.priority_item,name),getString(R.string.priority_note));
             }));
-            card.addView(button("Remover da fila (preservar parcial)",PANEL,()->{
-                if(!ip.equals(consoleIp.getText().toString().trim())||!secret.equals(key.getText().toString().trim())){status.setText("Conexão alterada. Consulte novamente.");return;}
-                confirmQueueCommand("storeremove/"+id,"Remover "+name+" da fila?","Arquivos parciais serão preservados. O comando só funciona quando o downloader está parado.");
+            card.addView(button(getString(R.string.queue_remove),PANEL,()->{
+                if(!ip.equals(consoleIp.getText().toString().trim())||!secret.equals(key.getText().toString().trim())){status.setText(R.string.connection_changed);return;}
+                confirmQueueCommand("storeremove/"+id,getString(R.string.remove_item,name),getString(R.string.remove_note));
             }));
         }
     }
     private void refreshDownloads(){
-        if(busy)return;
+        loadDownloads(downloadOffset,false);
+    }
+    private void loadDownloads(int requested,boolean navigate){
+        if(busy||requested<0)return;
         String ip=consoleIp.getText().toString().trim(),secret=key.getText().toString().trim();
-        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText("Confira o IP e a chave.");return;}
-        busy=true;status.setText("Consultando fila...");
+        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText(R.string.check_address);return;}
+        final long generation=sessionGeneration;
+        busy=true;status.setText(R.string.loading_queue);
         worker.execute(()->{
-            String message;boolean success=false;org.json.JSONArray items=new org.json.JSONArray();
             try{
-                org.json.JSONObject obj=new org.json.JSONObject(RemoteProtocol.downloads(ip,secret));
+                org.json.JSONObject obj=new org.json.JSONObject(RemoteProtocol.downloads(ip,secret,requested));
                 if(obj.optInt("schema")!=1)throw new java.io.IOException("Versão incompatível");
-                StringBuilder out=new StringBuilder("Transferência local: "+(obj.getBoolean("local_paused")?"Pausada":obj.getBoolean("local_active")?"Ativa":"Sem atividade"));
-                out.append("\n").append(size(obj,"local_done")).append(" / ").append(size(obj,"local_total"));
-                if(obj.has("active_name"))out.append("\n\nDownload em andamento: ").append(obj.optString("active_name")).append("\n").append(size(obj,"active_done")).append(" / ").append(size(obj,"active_total"));
-                out.append("\n\nFila nativa da loja (registro local): ").append(obj.getBoolean("queue_valid")?obj.getLong("queue_total"):"Indisponível");
                 org.json.JSONArray rows=obj.getJSONArray("items");
-                if(rows.length()>8)throw new java.io.IOException("Fila inválida");
-                items=rows;
+                int total=obj.getInt("queue_total");
+                boolean legacy=!obj.has("offset")&&!obj.has("next");
+                int offset=legacy?0:obj.getInt("offset");
+                int next=obj.isNull("next")?-1:obj.getInt("next");
+                if(!RemoteProtocol.validDownloadPage(requested,offset,rows.length(),total,next,legacy))
+                    throw new java.io.IOException("Fila inválida");
                 for(int i=0;i<rows.length();i++){
-                    org.json.JSONObject row=rows.getJSONObject(i);String state=row.getString("state");
-                    String label=state.equals("native_paused")?"Parcial salvo":state.equals("native_verified")||state.equals("verified")?"Verificado":state.equals("receiving")?"Último progresso":state.equals("failed")?"Falhou":"Sem registro";
-                    out.append("\n\n").append(row.getString("name")).append("\n").append(label).append(" • ").append(size(row,"received")).append(" / ").append(size(row,"total"));
+                    org.json.JSONObject item=rows.getJSONObject(i);
+                    long received=item.getLong("received");
+                    if(received<0||received>item.getLong("total"))throw new java.io.IOException("Progresso inválido");
                 }
+                StringBuilder out=new StringBuilder(getString(R.string.transfer_status,obj.getBoolean("local_paused")?getString(R.string.transfer_paused):obj.getBoolean("local_active")?getString(R.string.transfer_active):getString(R.string.transfer_idle)));
+                out.append("\n").append(size(obj,"local_done")).append(" / ").append(size(obj,"local_total"));
+                if(obj.has("active_name"))out.append("\n\n").append(getString(R.string.download_live,obj.optString("active_name"))).append("\n").append(size(obj,"active_done")).append(" / ").append(size(obj,"active_total"));
+                out.append("\n\n").append(getString(R.string.downloads));
+                if(!legacy)out.append(" · ").append(obj.optString("storage").toUpperCase(java.util.Locale.ROOT));
+                out.append("\n");
+                if(!obj.getBoolean("queue_valid"))out.append(getString(R.string.queue_invalid));
+                else if(total==0)out.append(getString(R.string.queue_empty));
+                else out.append(getString(R.string.queue_range,offset+1,offset+rows.length(),total));
+                if(legacy&&total>rows.length())out.append("\n").append(getString(R.string.legacy_limit));
+                StringBuilder recent=new StringBuilder();
                 org.json.JSONArray history=obj.optJSONArray("history");
-                if(history!=null&&history.length()<=16){
-                    out.append("\n\nResultados recentes (sessão do Xbox)");
-                    if(history.length()==0)out.append("\nNenhum resultado nesta sessão.");
+                if(history!=null&&history.length()>0&&history.length()<=16){
+                    recent.append(getString(R.string.recent_results));
                     for(int i=0;i<history.length();i++){
                         org.json.JSONObject entry=history.getJSONObject(i);
-                        out.append("\n").append(entry.getBoolean("success")?"Verificado: ":"Interrompido: ").append(entry.getString("name"));
+                        recent.append("\n").append(entry.getBoolean("success")?"✓ ":"• ").append(entry.getString("name"));
+                        if(!entry.getBoolean("success"))recent.append(" · ").append(getString(R.string.interrupted));
                     }
                 }
-                out.append("\n\nAté 8 itens da fila carregada. Registros não equivalem a progresso em tempo real.");
-                message=out.toString();success=true;
-            }catch(Exception e){message="Fila indisponível. Confira a conexão e a versão do console.";}
-            final String text=message;final boolean ok=success;final org.json.JSONArray data=items;
-            runOnUiThread(()->{if(isDestroyed())return;busy=false;downloads.setText(text);renderDownloadCards(ok?data:new org.json.JSONArray(),ip,secret);status.setText(ok?"Consulta recebida.":"Falha na consulta.");});
+                runOnUiThread(()->{
+                    if(!finishRequest(generation))return;
+                    downloadOffset=offset;
+                    downloadNext=next;
+                    downloads.setText(out);
+                    downloadHistory.setText(recent);
+                    downloadPager.show(offset/RemoteProtocol.DOWNLOAD_PAGE+1,next>=0);
+                    renderDownloadCards(rows,ip,secret);
+                    if(navigate)revealResults(downloads);
+                    status.setText(R.string.queue_received);
+                });
+            }catch(Exception e){
+                runOnUiThread(()->{
+                    if(!finishRequest(generation))return;
+                    status.setText(R.string.queue_unavailable);
+                });
+            }
         });
     }
     private void discoverConsole(){
         if(busy)return;
         String local=phoneIp.getText().toString().trim(),secret=key.getText().toString().trim();
-        if(!RemoteProtocol.privateIp(local)||!RemoteProtocol.validKey(secret)){status.setText("Identifique o IP do celular e informe a chave já configurada no Xbox.");return;}
-        busy=true;status.setText("Buscando console pareado...");
+        if(!RemoteProtocol.privateIp(local)||!RemoteProtocol.validKey(secret)){status.setText(R.string.pair_before_search);return;}
+        final long generation=sessionGeneration;
+        busy=true;status.setText(R.string.finding_console);
         worker.execute(()->{
             java.util.ArrayList<String> found=new java.util.ArrayList<>();boolean ok=false;
             try{found=ConsoleDiscovery.find(local,secret);ok=true;}catch(Exception e){}
             final String[] choices=found.toArray(new String[0]);final boolean success=ok;
             runOnUiThread(()->{
-                if(isDestroyed())return;busy=false;
-                if(!phoneIp.getText().toString().trim().equals(local)||!key.getText().toString().trim().equals(secret)){status.setText("Pareamento alterado. Busque novamente.");return;}
-                if(choices.length==0){status.setText(success?"Nenhum Xbox pareado respondeu. Confira a rede e habilitação do controle remoto.":"Busca indisponível nesta interface.");return;}
-                new MaterialAlertDialogBuilder(this).setTitle("Xbox autenticado encontrado").setItems(choices,(d,w)->{
-                    consoleIp.setText(choices[w]);getPreferences(MODE_PRIVATE).edit().putString("console_ip",choices[w]).apply();status.setText("Endereço selecionado. Verifique a conexão.");
+                if(!finishRequest(generation))return;
+                if(!phoneIp.getText().toString().trim().equals(local)||!key.getText().toString().trim().equals(secret)){status.setText(R.string.search_again);return;}
+                if(choices.length==0){status.setText(success?getString(R.string.no_console_reply):getString(R.string.search_unavailable));return;}
+                new MaterialAlertDialogBuilder(this).setTitle(getString(R.string.console_found)).setItems(choices,(d,w)->{
+                    consoleIp.setText(choices[w]);getPreferences(MODE_PRIVATE).edit().putString("console_ip",choices[w]).apply();status.setText(R.string.address_chosen);
                 }).setNegativeButton(getString(R.string.cancel),null).show();
             });
         });
@@ -563,13 +700,14 @@ public final class MainActivity extends AppCompatActivity {
     private void refreshMonitor(){
         if(busy)return;
         String ip=consoleIp.getText().toString().trim(),secret=key.getText().toString().trim();
-        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText("Confira o IP e a chave.");return;}
-        busy=true;status.setText("Consultando indicadores...");
+        if(!RemoteProtocol.privateIp(ip)||!RemoteProtocol.validKey(secret)){status.setText(R.string.check_address);return;}
+        final long generation=sessionGeneration;
+        busy=true;status.setText(R.string.loading_metrics);
         worker.execute(()->{String result;boolean ok;
             try{result=formatSnapshot(RemoteProtocol.snapshot(ip,secret));ok=true;}
-            catch(Exception e){result="Não foi possível obter uma leitura autenticada. Confira a conexão e a versão da dashboard.";ok=false;}
+            catch(Exception e){result=getString(R.string.monitor_error);ok=false;}
             final String message=result;final boolean success=ok;
-            runOnUiThread(()->{if(isDestroyed())return;busy=false;monitor.setText(message);status.setText(success?"Leitura recebida.":"Consulta indisponível.");metricReady=success;metricHost=ip;metricKey=secret;updateHomeConsole();recordVerification(ip,secret,success);if(success&&sessionMatches(ip,secret)&&homeMetrics!=null)homeMetrics.setText(message);});
+            runOnUiThread(()->{if(!finishRequest(generation))return;monitor.setText(message);status.setText(success?getString(R.string.monitor_received):getString(R.string.monitor_failed));metricReady=success;metricHost=ip;metricKey=secret;updateHomeConsole();recordVerification(ip,secret,success);if(success&&sessionMatches(ip,secret)&&homeMetrics!=null)homeMetrics.setText(message);});
         });
     }
     private static final int EXPORT_PAIRING=301;
@@ -582,47 +720,74 @@ public final class MainActivity extends AppCompatActivity {
                 java.util.Enumeration<java.net.InetAddress> ips=network.getInetAddresses();
                 while(ips.hasMoreElements()){String address=ips.nextElement().getHostAddress();if(RemoteProtocol.privateIp(address)&&!addresses.contains(address))addresses.add(address);}
             }
-        }catch(Exception e){status.setText("Não foi possível consultar o IP local.");return;}
-        if(addresses.isEmpty()){status.setText("Nenhum IPv4 privado disponível. Confira o Wi-Fi.");return;}
-        if(addresses.size()==1){phoneIp.setText(addresses.get(0));status.setText("IP identificado. Confira se corresponde à rede do Xbox.");return;}
+        }catch(Exception e){status.setText(R.string.local_ip_error);return;}
+        if(addresses.isEmpty()){status.setText(R.string.no_local_ip);return;}
+        if(addresses.size()==1){phoneIp.setText(addresses.get(0));status.setText(R.string.local_ip_found);return;}
         String[] options=addresses.toArray(new String[0]);
-        new MaterialAlertDialogBuilder(this).setTitle("Selecione o IP da rede do Xbox").setItems(options,(d,w)->phoneIp.setText(options[w])).show();
+        new MaterialAlertDialogBuilder(this).setTitle(getString(R.string.network_select)).setItems(options,(d,w)->phoneIp.setText(options[w])).show();
     }
     private void exportPairing(){
-        if(!RemoteProtocol.privateIp(phoneIp.getText().toString().trim())||!RemoteProtocol.validKey(key.getText().toString().trim())){status.setText("Informe o IP do celular e gere a chave.");return;}
-        new MaterialAlertDialogBuilder(this).setTitle("Exportar chave de pareamento?")
-            .setMessage("O arquivo contém a chave em texto simples. Salve em armazenamento confiável e remova a cópia após transferir ao Xbox.")
-            .setNegativeButton(getString(R.string.cancel),null).setPositiveButton("Exportar",(d,w)->{
+        if(!RemoteProtocol.privateIp(phoneIp.getText().toString().trim())||!RemoteProtocol.validKey(key.getText().toString().trim())){status.setText(R.string.pair_before_export);return;}
+        new MaterialAlertDialogBuilder(this).setTitle(getString(R.string.export_question))
+            .setMessage(getString(R.string.export_note))
+            .setNegativeButton(getString(R.string.cancel),null).setPositiveButton(getString(R.string.export_button),(d,w)->{
                 android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
                 intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);intent.setType("text/plain");intent.putExtra(android.content.Intent.EXTRA_TITLE,"cloud360-remote.txt");
-                try{startActivityForResult(intent,EXPORT_PAIRING);}catch(Exception e){status.setText("Seletor de arquivos indisponível.");}
+                try{startActivityForResult(intent,EXPORT_PAIRING);}catch(Exception e){status.setText(R.string.file_picker_missing);}
             }).show();
     }
     @Override protected void onActivityResult(int request,int result,android.content.Intent data){
         super.onActivityResult(request,result,data);
         if(request!=EXPORT_PAIRING||result!=RESULT_OK||data==null||data.getData()==null)return;
         String phone=phoneIp.getText().toString().trim(),secret=key.getText().toString().trim();
-        if(!RemoteProtocol.privateIp(phone)||!RemoteProtocol.validKey(secret)){status.setText("Pareamento alterado; exporte novamente.");return;}
+        if(!RemoteProtocol.privateIp(phone)||!RemoteProtocol.validKey(secret)){status.setText(R.string.export_again);return;}
         try(java.io.OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
             if(out==null)throw new java.io.IOException("Arquivo indisponível");
-            out.write((phone+"\n"+secret+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));status.setText("Arquivo exportado. Transfira para a pasta de dados do Xbox.");
-        }catch(Exception e){status.setText("Falha ao salvar arquivo de pareamento.");}
+            out.write((phone+"\n"+secret+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));status.setText(R.string.pair_exported);
+        }catch(Exception e){status.setText(R.string.pair_save_error);}
     }
     private void copyConfig(){
         String phone=phoneIp.getText().toString().trim(),secret=key.getText().toString().trim();
-        if(!RemoteProtocol.privateIp(phone)||!RemoteProtocol.validKey(secret)){status.setText("Informe o IPv4 do celular e uma chave válida.");return;}
+        if(!RemoteProtocol.privateIp(phone)||!RemoteProtocol.validKey(secret)){status.setText(R.string.check_phone_key);return;}
         ClipData clip=ClipData.newPlainText("Configuração IPTV",phone+"\n"+secret+"\n");
         if(Build.VERSION.SDK_INT>=24){android.os.PersistableBundle extras=new android.os.PersistableBundle();extras.putBoolean("android.content.extra.IS_SENSITIVE",true);clip.getDescription().setExtras(extras);}
         ((ClipboardManager)getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(clip);
-        status.setText("Configuração copiada. Remova a chave da área de transferência após usar.");
+        status.setText(R.string.pair_copied);
     }
     private void send(String command){
         if(busy)return;
         String ip=consoleIp.getText().toString().trim(),secret=key.getText().toString().trim();
-        if(!RemoteProtocol.privateIp(ip)||(command!=null&&!RemoteProtocol.validKey(secret))){status.setText("Confira o IP privado e a chave de pareamento.");return;}
+        if(!RemoteProtocol.privateIp(ip)||(command!=null&&!RemoteProtocol.validKey(secret))){status.setText(R.string.check_private_ip);return;}
         getPreferences(MODE_PRIVATE).edit().putString("console_ip",ip).apply();
-        busy=true;status.setText("Comunicando com o Xbox...");
-        worker.execute(()->{String message;try{int code=RemoteProtocol.request(ip,secret,command);message=code==200?(command==null?"Servidor disponível. Chave ainda não verificada.":command.equals("status")?"Pareamento confirmado.":command.startsWith("storedownload/")?"Download solicitado ao Xbox. Consulte a fila.":command.startsWith("storequeue/")?"Item adicionado à fila do Xbox.":command.equals("storestart")?"Início da fila solicitado. Consulte os downloads.":command.equals("storepause")?"Pausa solicitada. Consulte o estado do parcial.":command.startsWith("storeremove/")?"Item removido da fila. Atualize a consulta.":command.startsWith("storepriority/")?"Prioridade atualizada. Consulte a fila.":command.startsWith("storeinstall/")?"Ficha aberta no Xbox. Confirme com o controle físico.":command.startsWith("storedevice/")?"Destino alterado. Consulte os dispositivos e a loja.":"Comando aceito pelo servidor."):"Comando recusado (HTTP "+code+"). Confira a chave ou use o controle físico nesta tela.";}catch(Exception e){message="Console indisponível. Confira a rede e o controle remoto."; } final String msg=message;runOnUiThread(()->{if(isDestroyed())return;busy=false;status.setText(msg);if("status".equals(command))recordVerification(ip,secret,msg.equals("Pareamento confirmado."));if(command!=null&&command.startsWith("storedevice/")&&msg.startsWith("Destino alterado.")){storeCards.removeAllViews();downloadCards.removeAllViews();deviceCards.removeAllViews();storeNext=-1;storeResult.setText("Consulte o catálogo do novo destino.");downloads.setText("Consulte a fila do novo destino.");deviceStatus.setText("Consulte o destino atualizado.");}});});
+        final long generation=sessionGeneration;
+        busy=true;status.setText(R.string.contacting_xbox);
+        worker.execute(()->{
+            int response;
+            try{response=RemoteProtocol.request(ip,secret,command);}
+            catch(Exception e){response=-1;}
+            final int code=response;
+            runOnUiThread(()->{
+                if(!finishRequest(generation))return;
+                if("status".equals(command))recordVerification(ip,secret,code==200);
+                if(code==200&&command!=null&&command.startsWith("storedevice/"))clearStore();
+                status.setText(commandMessage(command,code));
+            });
+        });
+    }
+    private String commandMessage(String command,int code){
+        if(code<0)return getString(R.string.console_unavailable);
+        if(code!=200)return getString(R.string.command_denied,code);
+        if(command==null)return getString(R.string.server_online);
+        if(command.equals("status"))return getString(R.string.pair_verified);
+        if(command.startsWith("storedownload/"))return getString(R.string.download_requested);
+        if(command.startsWith("storequeue/"))return getString(R.string.queue_added);
+        if(command.equals("storestart"))return getString(R.string.queue_started);
+        if(command.equals("storepause"))return getString(R.string.queue_paused);
+        if(command.startsWith("storeremove/"))return getString(R.string.queue_removed);
+        if(command.startsWith("storepriority/"))return getString(R.string.queue_prioritized);
+        if(command.startsWith("storeinstall/"))return getString(R.string.install_review);
+        if(command.startsWith("storedevice/"))return getString(R.string.destination_changed);
+        return getString(R.string.command_success);
     }
     @Override protected void onResume(){super.onResume();foreground=true;updateDownloadPolling();}
     @Override protected void onPause(){foreground=false;pollHandler.removeCallbacks(downloadPoll);super.onPause();}

@@ -66,7 +66,7 @@ public:
     bool RemoteAllowed(Key key)const;
     std::string RemoteSnapshot(bool playback=false)const;
     std::string RemoteCatalog(const TvRemote::Request& request)const;
-    void LoadRemoteStore(){store_.Load();RebuildStore();}
+    void LoadRemoteStore(){store_.Load();RebuildStore();if(storeDownloads_)RebuildStoreDownloads();}
     bool RemoteStoreAction(const TvRemote::Request& request);
     bool RemoteStoreEnabled()const;
     static bool RemoteKey(TvRemote::Key command,Key& key);
@@ -305,7 +305,7 @@ private:
     int storeDownloadRow_;
     void DrawStoreDownloads(HomeCanvas& c) const;
     void RebuildStoreDownloads();
-    std::vector<size_t> storeDownloadItems_;
+    StoreDownloads downloadList_;
     void RecordEvent(const std::string& message);
     void LoadEvents();
     NotificationCenter notifications_;

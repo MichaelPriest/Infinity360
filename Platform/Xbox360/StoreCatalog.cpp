@@ -12,6 +12,7 @@
 #include <fstream>
 #include <sstream>
 #include <set>
+#include <map>
 #include <cstdio>
 namespace {
 bool token(const std::string& s,size_t max) {
@@ -293,14 +294,20 @@ bool StoreCatalog::PrioritizeNative(const StoreItem& item){
     native_=old;return false;
 }
 StoreQueueSummary StoreCatalog::QueueSummary() const{
-    StoreQueueSummary result;
-    if(!validNative_)return result;
-    const auto queue=NativeQueue();
+    return ReadQueue().summary;
+}
+StoreDownloads StoreCatalog::ReadQueue() const{
+    StoreDownloads list;
+    if(!validNative_)return list;
+    auto& result=list.summary;
+    list.indices=NativeQueue();
+    const auto& queue=list.indices;
     result.queued=queue.size();
     result.unavailable=native_.size()-queue.size();
     for(size_t index:queue){
         const auto& item=items_[index];
         const auto progress=Progress(item);
+        list.progress.push_back(progress);
         if(progress.state==StoreProgress::Verified||progress.state==StoreProgress::NativeVerified){
             ++result.verified;continue;
         }
@@ -311,15 +318,40 @@ StoreQueueSummary StoreCatalog::QueueSummary() const{
             result.remaining+=item.bytes-std::min(item.bytes,progress.received);
         }else result.remaining+=item.bytes;
     }
-    return result;
+    return list;
+}
+namespace {
+bool showLocalDownload(bool requested,StoreProgress::State state){
+    return requested||state==StoreProgress::NativeVerified||state==StoreProgress::NativePaused;
+}
+}
+StoreDownloads StoreCatalog::ReadDownloads() const {
+    auto list=ReadQueue();
+    std::vector<bool> queued(items_.size(),false);
+    for(size_t i:list.indices)queued[i]=true;
+    for(size_t i=0;i<items_.size();++i){
+        if(queued[i])continue;
+        const auto progress=Progress(items_[i]);
+        if(!showLocalDownload(Requested(items_[i]),progress.state))continue;
+        list.indices.push_back(i);
+        list.progress.push_back(progress);
+    }
+    return list;
 }
 std::vector<size_t> StoreCatalog::NativeQueue() const {
     std::vector<size_t> ordered;
-    if(!validNative_)return ordered;
-    for(const auto& entry:native_){
-        for(size_t i=0;i<items_.size();++i)
-            if(key(items_[i])==entry){ordered.push_back(i);break;}
+    if(!validNative_||native_.empty())return ordered;
+    // Index only the queued identities (at most 64), preserving their saved order.
+    std::map<std::string,size_t> positions;
+    for(size_t i=0;i<native_.size();++i)positions.emplace(native_[i],i);
+    ordered.assign(native_.size(),items_.size());
+    for(size_t i=0;i<items_.size()&&!positions.empty();++i){
+        const auto match=positions.find(key(items_[i]));
+        if(match==positions.end())continue;
+        ordered[match->second]=i;
+        positions.erase(match);
     }
+    ordered.erase(std::remove(ordered.begin(),ordered.end(),items_.size()),ordered.end());
     return ordered;
 }
 size_t StoreCatalog::OrphanNativeCount() const{
@@ -336,7 +368,7 @@ bool StoreCatalog::PruneOrphanNative(){
 }
 bool StoreCatalog::ListedDownload(const StoreItem& item) const {
     const StoreProgress::State state=Progress(item).state;
-    return Requested(item)||NativeQueued(item)||state==StoreProgress::NativeVerified||state==StoreProgress::NativePaused;
+    return NativeQueued(item)||showLocalDownload(Requested(item),state);
 }
 namespace {
 std::string backupRoot(const std::string& root,const StoreItem& item,bool package){

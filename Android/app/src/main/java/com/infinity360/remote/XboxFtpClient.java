@@ -91,16 +91,15 @@ final class XboxFtpClient implements Closeable {
         java.util.HashSet<String> seen=new java.util.HashSet<>();
         if(listing.isEmpty())return rows;
         if(!listing.endsWith("\r\n"))throw new IOException("Lista truncada");
-        Pattern format=Pattern.compile("^([d-])r-x?r-x?r-x?r?-? 1 owner owner ([0-9]{1,19}) Jan 01 2000 (.+)$");
         // Exact listing format emitted by the INFINITY FTP server.
-        format=Pattern.compile("^(dr-xr-xr-x|-r--r--r--) 1 owner owner ([0-9]{1,19}) Jan 01 2000 (.+)$");
+        Pattern format=Pattern.compile("^(dr-xr-xr-x|-r--r--r--) 1 owner owner ([0-9]{1,19}) Jan 01 2000 (.+)$");
         for(String line:listing.substring(0,listing.length()-2).split("\r\n",-1)){
             Matcher match=format.matcher(line);if(!match.matches()||!validName(match.group(3))||rows.size()>=512)throw new IOException("Listagem incompatível");
             long size;try{size=Long.parseLong(match.group(2));}catch(NumberFormatException e){throw new IOException("Tamanho inválido");}
             if(!seen.add(match.group(3).toLowerCase(java.util.Locale.ROOT)))throw new IOException("Nomes remotos duplicados");
             rows.add(new Entry(match.group(3),match.group(1).startsWith("d"),size));
         }
-        rows.sort((left,right)->left.directory==right.directory?left.name.compareToIgnoreCase(right.name):left.directory?-1:1);
+        java.util.Collections.sort(rows,(left,right)->left.directory==right.directory?left.name.compareToIgnoreCase(right.name):left.directory?-1:1);
         return rows;
     }
     ArrayList<Entry> list(String path)throws IOException{

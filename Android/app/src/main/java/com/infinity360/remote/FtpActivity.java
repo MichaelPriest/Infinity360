@@ -36,7 +36,7 @@ public final class FtpActivity extends AppCompatActivity {
     private boolean busy;
     private String directory="/",pendingDownload="",pendingName="";
     private long pendingSize,lastFinish;
-    private long lastProgress,transferStarted;
+    private long lastProgress,transferStarted,transferOffset;
     private static final int MAX_BATCH=32,MAX_TREE_NODES=256,MAX_TREE_DEPTH=8;
     private static final long MAX_TREE_BYTES=16L*1024*1024*1024;
     private final ArrayList<XboxFtpClient.Entry> selected=new ArrayList<>();
@@ -72,32 +72,50 @@ public final class FtpActivity extends AppCompatActivity {
         addButton(root,getString(R.string.ftp_receive),()->pickTree(false));
         addButton(root,getString(R.string.ftp_rename),()->renameSelected());
         addButton(root,getString(R.string.ftp_resume),()->resumeLast());
-        addButton(root,getString(R.string.ftp_discard),()->{if(!busy){clearResume();status.setText("Parcial descartado.");}});
+        addButton(root,getString(R.string.ftp_discard),()->{if(!busy){clearResume();status.setText(R.string.ftp_discarded);}});
         addButton(root,getString(R.string.ftp_cancel),()->cancelTransfer());
         bar=new LinearProgressIndicator(this);bar.setMax(100);root.addView(bar,new LinearLayout.LayoutParams(-1,dp(14)));
         status=label("Servidor FTP: porta 2121.",14,MUTED);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);root.addView(status);
         rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);root.addView(rows);
-        addButton(root,getString(R.string.ftp_back),()->{if(!busy)finish();else status.setText("Cancele a transferência primeiro.");});
+        addButton(root,getString(R.string.ftp_back),()->{if(!busy)finish();else status.setText(R.string.ftp_cancel_first);});
+        android.text.TextWatcher changed=new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence text,int start,int count,int after){}
+            public void afterTextChanged(android.text.Editable text){}
+            public void onTextChanged(CharSequence text,int start,int before,int count){
+                directory="/";location.setText(directory);
+                pendingDownload="";pendingTreePath="/";pendingTreeDownload.clear();
+                selected.clear();rows.removeAllViews();bar.setProgress(0);
+                status.setText(R.string.ftp_connect);
+            }
+        };
+        ip.addTextChangedListener(changed);
+        user.addTextChangedListener(changed);
+        password.addTextChangedListener(changed);
+    }
+    private void connectionEditing(boolean enabled){
+        ip.setEnabled(enabled);user.setEnabled(enabled);password.setEnabled(enabled);
     }
     private String[] connection(){
         String host=ip.getText().toString().trim(),name=user.getText().toString().trim(),secret=password.getText().toString();
-        if(!RemoteProtocol.privateIp(host)||!XboxFtpClient.credentials(name,secret)){status.setText("Informe IP privado e credenciais FTP válidas (senha de 12 a 64 caracteres).");return null;}
+        if(!RemoteProtocol.privateIp(host)||!XboxFtpClient.credentials(name,secret)){status.setText(R.string.ftp_credentials);return null;}
         return new String[]{host,name,secret};
     }
     private void check()throws IOException{if(cancelled||Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelado");}
     private void progress(long done,long total)throws IOException{
         check();long now=SystemClock.elapsedRealtime();if(done!=total&&now-lastProgress<250)return;lastProgress=now;
         final double elapsed=Math.max(0.001,(now-transferStarted)/1000.0);
-        final long speed=(long)(done/elapsed);
+        final long speed=(long)(Math.max(0,done-transferOffset)/elapsed);
         final String rate=speed>0?android.text.format.Formatter.formatFileSize(this,speed)+"/s":"--";
-        final String eta=speed>0?Math.max(0,(total-done)/speed)+" s restantes":"--";
+        final String eta=speed>0?getString(R.string.ftp_remaining,Math.max(0,(total-done)/speed)):"--";
         int percent=total>0?(int)Math.min(100,100.0*done/total):0;
-        runOnUiThread(()->{if(!isDestroyed()&&busy&&!cancelled){bar.setProgress(percent);status.setText(android.text.format.Formatter.formatFileSize(this,done)+" / "+android.text.format.Formatter.formatFileSize(this,total)+" • "+rate+" • "+eta);}});
+        runOnUiThread(()->{if(!isDestroyed()&&busy&&!cancelled){bar.setProgress(percent);status.setText(getString(R.string.ftp_progress,
+            android.text.format.Formatter.formatFileSize(this,done),
+            android.text.format.Formatter.formatFileSize(this,total),rate,eta));}});
     }
     interface Job{String run(XboxFtpClient client)throws Exception;}
     private void runJob(String message,Job job){
         if(busy)return;String[] conn=connection();if(conn==null)return;
-        jobHost=conn[0];jobUser=conn[1];cancelled=false;busy=true;bar.setProgress(0);status.setText(message);lastProgress=0;
+        jobHost=conn[0];jobUser=conn[1];cancelled=false;busy=true;connectionEditing(false);bar.setProgress(0);status.setText(message);lastProgress=0;transferOffset=0;
         worker.execute(()->{
             String result;
             XboxFtpClient client=new XboxFtpClient(conn[0]);active=client;
@@ -109,7 +127,7 @@ public final class FtpActivity extends AppCompatActivity {
             }catch(Exception e){result=cancelled?"Transferência cancelada. Confira o destino.":e instanceof IOException&&e.getMessage()!=null?e.getMessage():"Operação FTP não concluída.";}
             finally{client.close();active=null;lastFinish=SystemClock.elapsedRealtime();if(isDestroyed())clearResume();}
             final String report=result;
-            runOnUiThread(()->{if(isDestroyed())return;busy=false;status.setText(report);if(cancelled)bar.setProgress(0);});
+            runOnUiThread(()->{if(isDestroyed())return;busy=false;connectionEditing(true);status.setText(report);if(cancelled)bar.setProgress(0);});
         });
     }
     private void browse(String path){
@@ -122,9 +140,9 @@ public final class FtpActivity extends AppCompatActivity {
                     String title=(entry.directory?"[Pasta] ":"[Arquivo] ")+entry.name+(entry.directory?"":" • "+android.text.format.Formatter.formatFileSize(this,entry.size));
                     LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);
                     MaterialCheckBox choose=new MaterialCheckBox(this);choose.setContentDescription("Selecionar "+entry.name);choose.setOnCheckedChangeListener((view,checked)->{
-                        if(checked){if(selected.size()>=MAX_BATCH){view.setChecked(false);status.setText("Selecione até 32 itens.");return;}selected.add(entry);}else selected.remove(entry);
+                        if(checked){if(selected.size()>=MAX_BATCH){view.setChecked(false);status.setText(R.string.ftp_limit_items);return;}selected.add(entry);}else selected.remove(entry);
                     });line.addView(choose,new LinearLayout.LayoutParams(dp(48),dp(50)));
-                    line.addView(button(title,()->{if(busy)return;try{String target=XboxFtpClient.child(directory,entry.name);if(entry.directory)browse(target);else pickDownload(target,entry);}catch(IllegalArgumentException e){status.setText("Caminho inválido ou muito longo.");}}),new LinearLayout.LayoutParams(0,-2,1));
+                    line.addView(button(title,()->{if(busy)return;try{String target=XboxFtpClient.child(directory,entry.name);if(entry.directory)browse(target);else pickDownload(target,entry);}catch(IllegalArgumentException e){status.setText(R.string.ftp_bad_path);}}),new LinearLayout.LayoutParams(0,-2,1));
                     rows.addView(line);
                 }
             });return entries.size()+" itens. "+(client.uploadLimit()==0?"Somente leitura.":"Limite de envio: "+android.text.format.Formatter.formatFileSize(this,client.uploadLimit())+".");
@@ -135,20 +153,20 @@ public final class FtpActivity extends AppCompatActivity {
         final String folder=directory;
         EditText name=new EditText(this);name.setSingleLine(true);name.setHint("Nome da pasta");
         new MaterialAlertDialogBuilder(this).setTitle("Criar pasta em "+folder).setView(name).setNegativeButton(getString(R.string.cancel),null).setPositiveButton("Criar",(d,w)->{
-            String target;try{target=XboxFtpClient.child(folder,name.getText().toString());}catch(IllegalArgumentException e){status.setText("Nome inválido.");return;}
+            String target;try{target=XboxFtpClient.child(folder,name.getText().toString());}catch(IllegalArgumentException e){status.setText(R.string.ftp_bad_name);return;}
             runJob("Criando pasta...",client->{client.mkdir(target);return "Pasta criada. Atualize a listagem.";});
         }).show();
     }
     private void pickUpload(){
         if(busy||connection()==null)return;
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
-        try{startActivityForResult(intent,PICK_UPLOAD);}catch(Exception e){status.setText("Seletor de arquivos indisponível.");}
+        try{startActivityForResult(intent,PICK_UPLOAD);}catch(Exception e){status.setText(R.string.file_picker_missing);}
     }
     private void pickDownload(String path,XboxFtpClient.Entry entry){
         if(busy||connection()==null)return;
         pendingDownload=path;pendingName=entry.name;pendingSize=entry.size;
         Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/octet-stream").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,entry.name);
-        try{startActivityForResult(intent,PICK_DOWNLOAD);}catch(Exception e){pendingDownload="";status.setText("Seletor de destino indisponível.");}
+        try{startActivityForResult(intent,PICK_DOWNLOAD);}catch(Exception e){pendingDownload="";status.setText(R.string.ftp_destination_missing);}
     }
     private long sourceSize(Uri uri){
         try(android.content.res.AssetFileDescriptor descriptor=getContentResolver().openAssetFileDescriptor(uri,"r")){
@@ -164,18 +182,24 @@ public final class FtpActivity extends AppCompatActivity {
             if(c!=null&&c.moveToFirst())return c.getString(0);
         }catch(Exception ignored){}return "arquivo.bin";
     }
+    private static boolean isTree(Uri uri){
+        if(uri==null||!"content".equals(uri.getScheme())||uri.getAuthority()==null)return false;
+        // getTreeDocumentId is available on Android 6, unlike isTreeUri.
+        try{return !DocumentsContract.getTreeDocumentId(uri).isEmpty();}
+        catch(IllegalArgumentException e){return false;}
+    }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(result!=RESULT_OK||data==null){pendingDownload="";return;}
         if(request==PICK_UPLOAD&&data.getClipData()!=null&&data.getClipData().getItemCount()>1){
             final android.content.ClipData clip=data.getClipData();
-            if(clip.getItemCount()>MAX_BATCH){status.setText("Selecione até 32 arquivos por lote.");return;}
+            if(clip.getItemCount()>MAX_BATCH){status.setText(R.string.ftp_limit_files);return;}
             final ArrayList<Uri> files=new ArrayList<>();
-            for(int i=0;i<clip.getItemCount();i++){Uri entry=clip.getItemAt(i).getUri();if(entry==null){status.setText("Seleção inválida.");return;}files.add(entry);}
+            for(int i=0;i<clip.getItemCount();i++){Uri entry=clip.getItemAt(i).getUri();if(entry==null){status.setText(R.string.ftp_bad_selection);return;}files.add(entry);}
             uploadBatch(files);return;
         }
         if(request==PICK_UPLOAD_TREE||request==PICK_DOWNLOAD_TREE){
-            Uri tree=data.getData();if(tree==null||!DocumentsContract.isTreeUri(tree)){status.setText("Pasta inválida.");return;}
+            Uri tree=data.getData();if(!isTree(tree)){status.setText(R.string.ftp_bad_directory);return;}
             if(request==PICK_UPLOAD_TREE)uploadTree(tree,pendingTreePath);
             else downloadTree(tree,pendingTreePath,new ArrayList<>(pendingTreeDownload));
             pendingTreeDownload.clear();return;
@@ -187,7 +211,7 @@ public final class FtpActivity extends AppCompatActivity {
             final String folder=directory;
             new MaterialAlertDialogBuilder(this).setTitle("Enviar para "+folder).setMessage("Nome no Xbox (até 42 caracteres ASCII). O limite depende do servidor (até 512 MiB); arquivos existentes não serão sobrescritos.")
                 .setView(name).setNegativeButton(getString(R.string.cancel),null).setPositiveButton("Enviar",(d,w)->{
-                    String target;try{target=XboxFtpClient.child(folder,name.getText().toString());}catch(IllegalArgumentException e){status.setText("Nome inválido. Selecione novamente.");return;}
+                    String target;try{target=XboxFtpClient.child(folder,name.getText().toString());}catch(IllegalArgumentException e){status.setText(R.string.ftp_name_retry);return;}
                     runJob("Preparando arquivo...",client->{
                         long count=sourceSize(uri);
                         if(count<0)throw new IOException("O provedor Android não informou o tamanho. Escolha um arquivo local.");
@@ -214,12 +238,12 @@ public final class FtpActivity extends AppCompatActivity {
     }
     private void renameSelected(){
         if(busy||connection()==null)return;
-        if(selected.size()!=1){status.setText("Marque exatamente um arquivo ou pasta.");return;}
+        if(selected.size()!=1){status.setText(R.string.ftp_select_one);return;}
         final String folder=directory,old=selected.get(0).name;
         EditText name=new EditText(this);name.setSingleLine(true);name.setText(old);
         new MaterialAlertDialogBuilder(this).setTitle("Renomear "+old).setView(name).setNegativeButton(getString(R.string.cancel),null)
             .setPositiveButton("Renomear",(d,w)->{
-                final String target;try{target=XboxFtpClient.child(folder,name.getText().toString());}catch(IllegalArgumentException e){status.setText("Nome inválido.");return;}
+                final String target;try{target=XboxFtpClient.child(folder,name.getText().toString());}catch(IllegalArgumentException e){status.setText(R.string.ftp_bad_name);return;}
                 runJob("Renomeando...",client->{client.rename(XboxFtpClient.child(folder,old),target);return "Renomeado. Atualize a pasta.";});
             }).show();
     }
@@ -229,9 +253,9 @@ public final class FtpActivity extends AppCompatActivity {
     }
     private void resumeLast(){
         if(busy)return;
-        if(resumeFile==null||!resumeFile.isFile()||resumeStamp.isEmpty()){status.setText("Nenhum parcial retomável nesta sessão.");return;}
+        if(resumeFile==null||!resumeFile.isFile()||resumeStamp.isEmpty()){status.setText(R.string.ftp_no_resume);return;}
         String[] conn=connection();if(conn==null)return;
-        if(!resumeHost.equals(conn[0])||!resumeUser.equals(conn[1])){status.setText("Use o mesmo console e usuário.");return;}
+        if(!resumeHost.equals(conn[0])||!resumeUser.equals(conn[1])){status.setText(R.string.ftp_same_user);return;}
         new MaterialAlertDialogBuilder(this).setTitle("Retomar "+resumePath+"?")
             .setMessage("O Xbox verificará tamanho, data de modificação e raiz. Não retome se o arquivo original foi alterado.")
             .setNegativeButton(getString(R.string.cancel),null).setPositiveButton("Retomar",(d,w)->runJob("Retomando...",client->{
@@ -248,6 +272,7 @@ public final class FtpActivity extends AppCompatActivity {
                 clearResume();throw new IOException("Arquivo ou destino FTP alterado; parcial descartado.");
             }
             if(resumeSize-offset>getCacheDir().getUsableSpace())throw new IOException("Espaço temporário insuficiente.");
+            transferOffset=offset;
             transferStarted=SystemClock.elapsedRealtime();
             try(OutputStream out=new FileOutputStream(resumeFile,true)){
                 client.downloadFrom(resumePath,out,resumeSize,offset,this::progress);
@@ -269,12 +294,12 @@ public final class FtpActivity extends AppCompatActivity {
     }
     private void pickTree(boolean upload){
         if(busy||connection()==null)return;
-        if(!upload&&selected.isEmpty()){status.setText("Marque arquivos ou pastas da listagem.");return;}
+        if(!upload&&selected.isEmpty()){status.setText(R.string.ftp_choose_entries);return;}
         pendingTreePath=directory;pendingTreeDownload=new ArrayList<>(selected);
         Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|(upload?0:Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
         try{startActivityForResult(intent,upload?PICK_UPLOAD_TREE:PICK_DOWNLOAD_TREE);}
-        catch(Exception e){pendingTreeDownload.clear();status.setText("Seletor de pastas indisponível.");}
+        catch(Exception e){pendingTreeDownload.clear();status.setText(R.string.ftp_folder_picker);}
     }
     private static final class TreeNode{
         final String path,parent,name;final Uri source;final long bytes;final boolean folder;
@@ -416,7 +441,7 @@ public final class FtpActivity extends AppCompatActivity {
                 return count+" arquivos enviados. Atualize a pasta.";
             })).show();
     }
-    private void cancelTransfer(){if(!busy)return;cancelled=true;XboxFtpClient client=active;if(client!=null)client.close();status.setText("Cancelamento solicitado...");}
+    private void cancelTransfer(){if(!busy)return;cancelled=true;XboxFtpClient client=active;if(client!=null)client.close();status.setText(R.string.ftp_cancelling);}
     @Override protected void onStop(){if(busy)cancelTransfer();super.onStop();}
     @Override protected void onDestroy(){cancelTransfer();if(!busy)clearResume();worker.shutdownNow();super.onDestroy();}
 }

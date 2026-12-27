@@ -63,7 +63,7 @@ std::string tvLocalMovie(const std::string& playlist,const std::string& uri) {
         std::replace(path.begin(),path.end(),'/','\\');
     return path;
 }
-TvCatalog::TvCatalog() : textBytes_(0),limited_(false) {}
+TvCatalog::TvCatalog() : textBytes_(0),skipped_(0),limited_(false) {}
 int TvCatalog::Append(const CloudItem* raw,void* opaque) {
     TvCatalog& catalog=*static_cast<TvCatalog*>(opaque);
     size_t bytes=std::strlen(raw->name)+std::strlen(raw->group)+std::strlen(raw->url)+std::strlen(raw->tvg_id)+4;
@@ -78,7 +78,7 @@ int TvCatalog::Append(const CloudItem* raw,void* opaque) {
 }
 bool TvCatalog::Load(const std::string& path) {
     TvCatalog next;
-    if(cloud_visit_m3u(path.c_str(),Append,&next)<0) return false;
-    items_.swap(next.items_);textBytes_=next.textBytes_;limited_=next.limited_;
+    if(cloud_visit_m3u_report(path.c_str(),Append,&next,&next.skipped_)<0) return false;
+    items_.swap(next.items_);textBytes_=next.textBytes_;skipped_=next.skipped_;limited_=next.limited_;
     return true;
 }

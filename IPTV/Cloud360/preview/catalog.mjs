@@ -15,9 +15,10 @@ export function playableUrl(input, base) {
 }
 export function attrsFromExtinf(line) {
   const attributes = Object.create(null);
-  const start = line.indexOf(" ");
+  const start = line.search(/\s/);
   const end = extinfDelimiter(line);
-  const region = line.substring(start < 0 ? 0 : start, end < 0 ? line.length : end);
+  if (start < 0 || (end >= 0 && start > end)) return attributes;
+  const region = line.slice(start, end < 0 ? undefined : end);
   const regexp = /([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))/g;
   for (const match of region.matchAll(regexp))
     attributes[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? "";
@@ -65,41 +66,66 @@ export function streamFormat(url) {
 }
 export function parseM3U(text, { baseUrl = "", maxItems = MAX_ITEMS } = {}) {
   const entries = [], seen = new Set();
-  let pending = null, legacyName = "", invalid = 0, duplicates = 0;
-  for (const raw of String(text).replace(/^\uFEFF/, "").split(/\r?\n/)) {
+  let pending = null, legacyName = "", invalid = 0, duplicates = 0, truncated = false;
+  for (const raw of String(text).replace(/^\uFEFF/, "").split(/\r\n?|\n/)) {
     const line = raw.trim();
-    if (line.startsWith("#EXTINF:")) {
+    if (line.includes("\0")) {
+      if (pending || /^#EXTINF:/i.test(line)) invalid++;
+      pending = null;
+      continue;
+    }
+    if (/^#EXTINF:/i.test(line)) {
+      if (pending) invalid++;
       const a = attrsFromExtinf(line);
+      const delimiter = extinfDelimiter(line);
       legacyName = displayName(line, true); // Existing history and favorites use this spelling.
       pending = {
-        name: displayName(line), group: a["group-title"] || "Outros",
+        name: (delimiter >= 0 && line.slice(delimiter + 1).trim()) || a["tvg-name"]?.trim() || "Sem nome",
+        group: a["group-title"]?.trim() || "Outros",
         logo: playableUrl(a["tvg-logo"], baseUrl),
         tvgId: a["tvg-id"] || "", tvgName: a["tvg-name"] || "",
         kind: "", source: "m3u"
       };
-    } else if (line.startsWith("#EXTGRP:") && pending) {
+    } else if (/^#EXTGRP:/i.test(line) && pending) {
       pending.group = line.substring(8).trim() || "Outros";
     } else if (line && !line.startsWith("#") && pending) {
       const url = playableUrl(line, baseUrl);
       if (!url) invalid++;
       else if (seen.has(url)) duplicates++;
-      else {
+      else if (entries.length >= maxItems) {
+        truncated = true;
+        pending = null;
+        break;
+      } else {
         const item = { ...pending, url };
         item.id = stableId(item, legacyName);
         entries.push(item); seen.add(url);
       }
       pending = null;
-      if (entries.length >= maxItems) break;
     }
   }
-  return { entries, invalid, duplicates, truncated: entries.length >= maxItems };
+  if (pending) invalid++;
+  return { entries, invalid, duplicates, truncated };
+}
+export function catalogFilter(query) {
+  const fold = text => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
+  const terms = fold(query).split(/\s+/).filter(Boolean);
+  return item => {
+    if (!terms.length) return true;
+    const key = fold(item.name + " " + item.group);
+    return terms.every(term => key.includes(term));
+  };
 }
 export function parseXmltvDate(value) {
-  const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*([+-])?(\d{2})?(\d{2})?/.exec(String(value || ""));
+  const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:\s*(?:UTC|GMT|Z|([+-])(\d{2})(\d{2})))?$/.exec(String(value || "").trim());
   if (!m) return NaN;
-  const [_, y, mo, d, h, mi, sec, sign, zoneH, zoneM] = m;
-  const offset = sign ? ((Number(zoneH) * 60 + Number(zoneM)) * (sign === "+" ? 1 : -1)) : 0;
-  return Date.UTC(+y, +mo - 1, +d, +h, +mi, +(sec || 0)) - offset * 60000;
+  const [, y, mo, d, h, mi, sec = "0", sign, zoneH = "0", zoneM = "0"] = m;
+  if (+y < 1970 || +mo < 1 || +mo > 12 || +d < 1 || +h > 23 || +mi > 59 ||
+      +sec > 59 || +zoneH > 23 || +zoneM > 59) return NaN;
+  const stamp = Date.UTC(+y, +mo - 1, +d, +h, +mi, +sec);
+  if (new Date(stamp).getUTCDate() !== +d) return NaN;
+  const offset = (+zoneH * 60 + +zoneM) * (sign === "-" ? -1 : 1);
+  return stamp - offset * 60000;
 }
 export function parseXmltv(xmlText, maxProgrammes = 35000) {
   if (typeof DOMParser === "undefined") throw Error("XMLTV requer um navegador.");
@@ -111,27 +137,43 @@ export function parseXmltv(xmlText, maxProgrammes = 35000) {
     const icon = el.getElementsByTagName("icon")[0]?.getAttribute("src") || "";
     if (id && icon) icons.set(id, playableUrl(icon));
   }
-  let count = 0;
-  for (const el of xml.getElementsByTagName("programme")) {
-    if (++count > maxProgrammes) break;
+  let count = 0, total = 0;
+  const all = xml.getElementsByTagName("programme");
+  for (const el of all) {
+    if (count >= maxProgrammes) break;
+    count++;
     const id = el.getAttribute("channel") || "";
     const start = parseXmltvDate(el.getAttribute("start"));
-    const stop = parseXmltvDate(el.getAttribute("stop"));
-    if (!id || !Number.isFinite(start) || !Number.isFinite(stop) || stop <= start) continue;
+    const end = el.getAttribute("stop");
+    const stop = end ? parseXmltvDate(end) : null;
+    if (!id || !Number.isFinite(start) || (end && !(stop > start))) continue;
     const record = { start, stop, title: el.getElementsByTagName("title")[0]?.textContent?.trim() || "Sem título",
       desc: el.getElementsByTagName("desc")[0]?.textContent?.trim() || "" };
     if (!programmes.has(id)) programmes.set(id, []);
     programmes.get(id).push(record);
+    total++;
   }
-  for (const list of programmes.values()) list.sort((a, b) => a.start - b.start);
-  return { icons, programmes, total: count };
+  for (const list of programmes.values()) {
+    list.sort((a, b) => a.start - b.start);
+    for (let i = 0; i + 1 < list.length; i++) list[i].stop ??= list[i+1].start;
+  }
+  return { icons, programmes, total, invalid: count - total, truncated: all.length > count };
 }
 export function scheduleFor(item, guide, now = Date.now()) {
   if (!guide) return { now: null, next: null };
   const id = item.tvgId || item.tvgName || "";
   const schedule = guide.programmes.get(id) || guide.programmes.get(item.name) || [];
-  const current = schedule.find(p => p.start <= now && p.stop > now) || null;
-  const next = schedule.find(p => p.start > now) || null;
+  let lo=0, hi=schedule.length;
+  while (lo < hi) {
+    const mid = (lo+hi) >>> 1;
+    if (schedule[mid].start <= now) lo=mid+1;
+    else hi=mid;
+  }
+  let current=null;
+  for (let i=lo-1; i>=0; i--) {
+    if (schedule[i].stop > now) { current=schedule[i]; break; }
+  }
+  const next=schedule[lo] || null;
   return { now: current, next };
 }
 export function normalizeXtream({ channels = [], categories = [], kind = "live", server, username, password }) {

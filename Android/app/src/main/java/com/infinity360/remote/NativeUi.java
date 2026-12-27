@@ -64,7 +64,7 @@ final class NativeUi {
     static void separated(Context c,LinearLayout row){
         TypedValue v=new TypedValue();
         if(c.getTheme().resolveAttribute(android.R.attr.listDivider,v,true)&&v.resourceId!=0){
-            row.setDividerDrawable(c.getDrawable(v.resourceId));row.setShowDividers(LinearLayout.SHOW_DIVIDER_BEGINNING);
+            row.setDividerDrawable(androidx.appcompat.content.res.AppCompatResources.getDrawable(c,v.resourceId));row.setShowDividers(LinearLayout.SHOW_DIVIDER_BEGINNING);
         }
     }
     static void insets(View root){

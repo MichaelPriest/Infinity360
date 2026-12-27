@@ -1,5 +1,5 @@
 import {
-  MAX_ITEMS, parseM3U, playableUrl, inferType, streamFormat,
+  MAX_ITEMS, catalogFilter, parseM3U, playableUrl, inferType, streamFormat,
   parseXmltv, scheduleFor, normalizeXtream
 } from "./catalog.mjs";
 
@@ -15,7 +15,13 @@ const elements = Object.fromEntries([
   "seriesEpisodes","seriesClose"
 ].map(id => [id, $(id)]));
 const store = {
-  get(key, fallback) { try { return JSON.parse(localStorage.getItem(key) || "") || fallback; } catch { return fallback; } },
+  get(key, fallback) {
+    try {
+      const list = JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(list)) return list.filter(id => typeof id === "string").slice(0,MAX_ITEMS);
+    } catch { /* Browser storage can be disabled. */ }
+    return fallback;
+  },
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
 };
 const state = {
@@ -73,7 +79,7 @@ function favorite(item) {
 }
 function typeForTab(tab) { return ["live","movies","series"].includes(tab) ? tab : null; }
 function filterItems() {
-  const query = elements.search.value.trim().toLocaleLowerCase("pt-BR");
+  const matches = catalogFilter(elements.search.value);
   const group = elements.groupFilter.value;
   const type = typeForTab(state.tab);
   const recentRanks = new Map(state.recent.map((id, i) => [id, i]));
@@ -82,8 +88,7 @@ function filterItems() {
     if (state.tab === "favorites" && !state.favorites.has(item.id)) return false;
     if (state.tab === "recent" && !recentRanks.has(item.id)) return false;
     if (group && item.group !== group) return false;
-    if (query && !(item.name + " " + item.group).toLocaleLowerCase("pt-BR").includes(query)) return false;
-    return true;
+    return matches(item);
   });
   if (state.tab === "recent") result.sort((a,b) => recentRanks.get(a.id) - recentRanks.get(b.id));
   else if (elements.sortFilter.value === "name") result.sort((a,b) => a.name.localeCompare(b.name, "pt-BR"));
@@ -172,7 +177,7 @@ async function importM3U(text, label, baseUrl) {
   if (!result.entries.length) throw Error("Nenhum stream HTTP/HTTPS válido encontrado.");
   putCatalog(result.entries, label);
   if (result.truncated) notify("Lista limitada aos primeiros " + MAX_ITEMS + " itens para preservar a memória.");
-  else if (result.invalid || result.duplicates) notify("Importados " + result.entries.length + " itens; " + result.invalid + " URLs inválidas e " + result.duplicates + " repetidas.");
+  else if (result.invalid || result.duplicates) notify("Importados " + result.entries.length + " itens. " + result.invalid + " entradas inválidas e " + result.duplicates + " repetidas.");
 }
 async function loadUrl() {
   const url = playableUrl(elements.playlistUrl.value);
@@ -220,7 +225,11 @@ async function loadEpg(file) {
   const text = await readSmallFile(file, 12*1048576, "XMLTV");
   if (!text) return;
   const guide = parseXmltv(text);
-  state.guide = guide; notify("EPG importado: " + guide.total + " programas.");
+  state.guide = guide;
+  const details = [guide.total + " programas importados"];
+  if (guide.invalid) details.push(guide.invalid + " registros inválidos ignorados");
+  if (guide.truncated) details.push("limite do guia atingido");
+  notify(details.join(" · ") + ".");
   refreshWatchEpg();render();
 }
 function refreshWatchEpg() {

@@ -14,9 +14,12 @@ Não encaminhe a porta 32161. HTTP sem criptografia; a chave não é gravada pel
 GitHub Actions: workflow Android Remote, artefato infinity360-remote-debug, quando concluído. Ou compile em computador com JDK 17, SDK Android 35 e Gradle 8.9:
 ```sh
 cd Android
-gradle :app:assembleDebug
+bash tools/test_host.sh
+bash tools/assemble_debug.sh
 ```
 Saída: app/build/outputs/apk/debug/app-debug.apk. Assinatura de debug, não é distribuição de produção. Homologação física pendente.
+
+Os testes locais usam JDK 17 e Python 3. Cobrem FTP, paginação, compatibilidade com a fila antiga, mensagens em três idiomas e novas tentativas de compilação. O script de build tenta novamente após 30 e 60 segundos se o Gradle identificar HTTP 429, 500, 502, 503 ou 504 na consulta a uma dependência. Erros de código encerram o build.
 
 ## Controle da dashboard
 
@@ -28,7 +31,11 @@ Use **Consultar indicadores** após configurar IP e chave. A consulta autenticad
 
 ## Biblioteca e IPTV
 
-Use Consultar jogos ou Consultar canais ao vivo, com busca opcional e Próxima página. A lista IPTV precisa ter sido carregada no console. Mostra favoritos e programação XMLTV atual/próxima quando disponível. Consultas somente leitura, sem capas, campos de URLs ou execução direta; busca textual ignora maiúsculas ASCII. Páginas podem vir vazias quando há poucos resultados; avance se houver próxima página.
+Use **Consultar jogos** ou **Consultar canais ao vivo**. A lista IPTV precisa estar carregada no console. A consulta mostra favoritos e programação XMLTV quando disponível. As imagens locais são solicitadas separadamente. Jogos ocultos não aparecem nos resultados da dashboard atualizada.
+
+Digite até 64 bytes de texto. A busca na dashboard atualizada combina palavras em qualquer ordem e ignora maiúsculas e acentos do português e do espanhol. Por exemplo, `noticias sao` pode encontrar São Paulo no grupo Notícias. Na loja, a busca também considera ID, fonte e categoria.
+
+Use **Anterior** e **Próxima página** para navegar. Em buscas com poucos resultados, um trecho pode vir vazio e ainda permitir avançar. Trocar o IP do Xbox ou a chave limpa as consultas, interrompe a atualização automática e descarta respostas pendentes da conexão anterior.
 
 ## Trocar canal pelo catálogo
 
@@ -51,6 +58,8 @@ Após configurar o arquivo de pareamento no console, selecione o IP local do cel
 No console, habilite o controle geral e `enable-https-store.txt` com `ENABLE-HTTPS-STORE`. Para permitir pedidos remotos, crie `enable-remote-store.txt` com `ENABLE-REMOTE-STORE`. Reinicie a dashboard, configure os hosts e catálogos autorizados da loja e selecione o armazenamento. Na aba Loja do aplicativo, consulte o catálogo, pesquise nome/categoria e confirme Baixar no Xbox ou Adicionar à fila. O primeiro inicia o downloader nativo diretamente quando a Home está livre ou a loja aceita navegação; o segundo grava o pedido na fila existente. A fila pode ser iniciada pelo console. Sem instalação automática, sem URLs recebidas do celular, sem alteração de hosts ou destino. Consulte Sistema > downloads; durante o download, o progresso é consultável nos callbacks disponíveis. Remova o marcador de controle da loja e backup para revogar. A comunicação HTTP LAN não é criptografada. Homologação pendente.
 
 ## Gerenciar a fila pelo celular
+
+Com a dashboard atualizada, a fila mostra até 64 itens em páginas de oito. A atualização automática mantém a página selecionada. Se a fila encolher, o aplicativo volta para a última página disponível. A primeira consulta continua compatível com versões anteriores, limitadas aos oito primeiros itens.
 
 Em Sistema, use Consultar fila de downloads, Iniciar / retomar fila ou Pausar download atual. A pausa é aceita durante callbacks antes de completar o pacote; pode não responder em chamadas bloqueantes. O downloader preserva o parcial quando possível. Remover da fila não apaga arquivos parciais. A retomada usa a fila existente, não reinstala conteúdo. Início e remoção exigem Home livre, loja ou painel de downloads sem operações conflitantes. As ações exigem os marcadores da loja remota e HTTPS. Consulte novamente para confirmar o resultado. Sem instalação automática.
 
