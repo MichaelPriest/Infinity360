@@ -416,6 +416,8 @@ static int captureScreens(const char* atlas,const char* destination) {
             fs::create_directories(root/"UserFiles/StoreCatalogs");
             {std::ofstream sources(root/"UserFiles/StoreCatalogs/providers-import.tsv");sources<<"fixture\tCatalogo de teste\thttps://example.invalid/catalog.tsv\t3\t"<<std::string(64,'a')<<"\n";}
             modern.Press(ConsoleHome::PageUp);ok=save("131-store-fontes-revisao",modern)&&ok;
+            modern.ControllerChanged();modern.Press(ConsoleHome::PageUp);
+            assert(!fs::exists(root/"UserFiles/StoreCatalogs/providers-config.tsv"));
             modern.Press(ConsoleHome::Back);
 
             modern.Press(ConsoleHome::Back);modern.Press(ConsoleHome::Back);

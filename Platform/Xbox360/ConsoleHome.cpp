@@ -1465,7 +1465,7 @@ void ConsoleHome::OpenQuickGuideAction(unsigned action){
     }
 }
 void ConsoleHome::CloseQuickGuide(){
-    quickGuideOpen_=false;quickGuideEditing_=false;
+    quickGuideOpen_=false;quickGuideEditing_=false;localAvatarEditing_=false;localAvatarPixels_.clear();
     notice_=quickGuideOverlayOnly_?quickGuideReturnNotice_:std::string();
     quickGuideOverlayOnly_=false;quickGuideReturnNotice_.clear();
 }
@@ -1788,6 +1788,8 @@ void ConsoleHome::ControllerChanged(){
     resourceConfirm_=discConfirm_=pasteConfirm_=scanPathConfirm_=deleteConfirm_=false;
     libraryRemoveConfirm_=luaRepoConfirm_=luaManifestConfirm_=storeConfirm_=false;
     storeManageConfirm_=deleteCollectionConfirm_=backupConfirm_=recoverConfirm_=false;
+    providerTicket_.clear();providerReview_.clear();providerDetachPending_=false;
+    localAvatarEditing_=false;localAvatarPixels_.clear();
     archiveTuConfirm_=contentInstallConfirm_=pruneQueueConfirm_=toggleTuConfirm_=false;
     restoreArchivedConfirm_=coverBatchConfirm_=sessionExitConfirm_=false;
     updateConsent_.Cancel();updatePending_=updateLaunchPending_=updateReleasePending_=updateDownloadPending_=false;
@@ -1815,6 +1817,7 @@ std::string ConsoleHome::Press(Key key) {
     }
     if(key==GlobalGuide||key==Context){
         resourceConfirm_=false;
+        if(key==GlobalGuide){providerTicket_.clear();providerReview_.clear();providerDetachPending_=false;}
         if(powerPage_)powerConfirm_.Cancel();
     }
     if(key==GlobalGuide){contextOpen_=false;contextActions_.clear();ToggleGlobalGuide();return "";}
@@ -1898,7 +1901,7 @@ std::string ConsoleHome::Press(Key key) {
             if(key==Right){socialGuideFocus_=true;notice_.clear();return "";}
             if(key==Left&&socialGuideFocus_){socialGuideFocus_=false;notice_.clear();return "";}
             if(socialGuideFocus_){
-                if(key==Refresh){avatarGuideOpen_=true;avatarBodyPending_=false;notice_.clear();return "";}
+                if(key==Refresh){avatarGuideOpen_=true;avatarBodyPending_=false;localAvatarEditing_=false;localAvatarPixels_.clear();notice_.clear();return "";}
                 if(key==Up||key==Down){socialGuideRow_=InfinitySocial::MoveGuideSocial(socialGuideRow_,key==Up?-1:1);notice_.clear();return "";}
                 if(key==Accept){
                     const auto action=InfinitySocial::GuideSocialAction(socialGuideRow_);
