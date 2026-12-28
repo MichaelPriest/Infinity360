@@ -4,6 +4,7 @@
 #include "DashboardOnlineApproval.h"
 #include "StoreLaunchAlias.h"
 #include "StoreStorage.h"
+#include "StoreDownloadHistory.h"
 #include "TransferRate.h"
 #include "DiscInstaller.h"
 #include <cassert>
@@ -201,6 +202,30 @@ int main(){
     assert(offline.Load());assert(offline.Providers().empty());
     assert(offline.OrphanNativeCount()==1);assert(offline.PruneOrphanNative());assert(offline.OrphanNativeCount()==0);
     assert(offline.Load());assert(offline.OrphanNativeCount()==0);
+    // Review ticket binds both the import and existing config; detach preserves cache.
+    const auto import=root/"UserFiles/StoreCatalogs/providers-import.tsv";
+    const auto writeImport=[&](const std::string& name){
+        std::ofstream f(import);f<<"test\t"<<name<<"\thttps://example.org/catalog.tsv\t"<<catalogRow.size()<<"\t"<<pinned<<"\n";
+    };
+    writeImport("Reviewed source");std::vector<StoreProvider> review;std::string ticket;
+    assert(offline.PreviewProviders(review,ticket,providerError)&&review.size()==1&&ticket.size()==64);
+    writeImport("Modified source");
+    assert(!offline.ConfirmProviders(ticket,providerError));
+    writeImport("Reviewed source");assert(offline.PreviewProviders(review,ticket,providerError));
+    assert(offline.ConfirmProviders(ticket,providerError));assert(offline.Providers().size()==1&&offline.Providers()[0].cached);
+    const auto detach=offline.Providers()[0];
+    assert(offline.DetachProvider(detach,providerError));assert(offline.Providers().empty());
+    assert(fs::exists(root/"UserFiles/StoreCatalogs/test.tsv"));assert(!offline.DetachProvider(detach,providerError));
+    {std::ofstream f(import);f<<"bad\tInsecure\thttp://example.org/catalog.tsv\t1\t"<<pinned<<"\n";}
+    assert(!offline.PreviewProviders(review,ticket,providerError));
+    // Durable history including local destination, paused, failed and verified.
+    std::vector<StoreDownloadHistory::Entry> attempts={{"Demo","",true,"verified"},{"Demo","hdd",false,"paused"},{"Offline","",false,"failed"}},loaded;
+    assert(StoreDownloadHistory::Save(base,attempts));
+    assert(StoreDownloadHistory::Load(base,loaded)&&loaded.size()==3&&loaded[1].status=="paused"&&loaded[2].name=="Offline");
+    assert(!StoreDownloadHistory::Save(base,{{"bad\nline","",false,"failed"}}));
+    {std::ofstream corrupt(StoreDownloadHistory::Path(base),std::ios::app);corrupt<<"bad\n";}
+    assert(!StoreDownloadHistory::Load(base,loaded)&&loaded.empty());
+
 #if defined(__linux__)
     // A release must be official and explicitly enabled; online approval is
     // separate from the manual manifest and durable across UI reload/backup.

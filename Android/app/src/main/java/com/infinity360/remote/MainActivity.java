@@ -655,7 +655,7 @@ public final class MainActivity extends AppCompatActivity {
                     for(int i=0;i<history.length();i++){
                         org.json.JSONObject entry=history.getJSONObject(i);
                         recent.append("\n").append(entry.getBoolean("success")?"✓ ":"• ").append(entry.getString("name"));
-                        if(!entry.getBoolean("success"))recent.append(" · ").append(getString(R.string.interrupted));
+                        if(!entry.getBoolean("success"))recent.append(" · ").append(getString("paused".equals(entry.optString("status"))?R.string.transfer_paused:R.string.interrupted));
                     }
                 }
                 runOnUiThread(()->{

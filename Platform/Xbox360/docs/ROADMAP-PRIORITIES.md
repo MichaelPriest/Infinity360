@@ -14,6 +14,10 @@
 
 Esta ordem substitui a classificação histórica abaixo. Preservar funcionalidades essenciais de boot, lançamento, armazenamento e recuperação; corrigir regressões críticas quando encontradas. Não disparar build XEX/release sem autorização.
 
+### V0.3.102 — Store, downloads e avatar local
+
+Implementado registro de fontes externas com revisão e pin SHA-256, filtros de instalação/atualização/fila, histórico persistente, gestão da fila e navegação na Store durante download. Criado avatar local 3D procedural, animado e personalizável. Pendências explícitas: endpoints/licenças dos demais catálogos, transferência independente durante navegação irrestrita e execução de jogos, renderer do avatar oficial XAvatar e homologação no console. O avatar local não altera o avatar da conta Xbox.
+
 ### V0.3.40 — Entrada Full HD experimental
 
 Decoder admite fontes de até 1920×1080 e reduz os quadros diretamente na conversão para RGB 720p, com fila de 32 MiB. Seleção de variantes HLS Full HD é opt-in por arquivo `enable-iptv-1080p.txt` (`ENABLE-IPTV-1080P`); teto de bitrate permanece. Teste host com mídia original 1080p a 5 fps, não garantia de desempenho a 30/60 fps. Saída 1080p nativa, desentrelaçamento e homologação permanecem pendentes.

@@ -2,7 +2,7 @@
 
 ![INFINITY 360](Platform/Xbox360/Assets/infinity-header.png)
 
-**Dashboard open-source para Xbox 360 · V0.3.101 Alpha**
+**Dashboard open-source para Xbox 360 · V0.3.102 Alpha (desenvolvimento)**
 
 Na primeira instalação desta revisão, extraia o ZIP Xbox360 em uma pasta separada e abra o `default.xex` manualmente. O instalador interno das revisões anteriores pode recusar o identificador XEX da dashboard integrada. A partir da 0.3.101, a validação aceita os identificadores exclusivos da dashboard (preview e FFmpeg), mantendo o bloqueio das demais variantes.
 

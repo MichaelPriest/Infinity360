@@ -1,5 +1,12 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.102 Alpha — Store, central de downloads e Infinity Avatar 3D
+
+- Store: filtro de baixáveis, instalados, atualizações e fila. Central de fontes com importação de configuração TSV, revisão de URL e SHA-256, confirmação vinculada ao conteúdo revisado e desativação sem excluir cache ou pacotes. Catálogos de terceiros continuam sujeitos a autorização, formato, tamanho, host e hash; não foram inventados endpoints.
+- Downloads: histórico persistente das últimas 64 tentativas, filtradas por destino (16 registros para o protocolo remoto existente), filtros, gestão da fila durante transferência, navegação pela Store e biblioteca sem pausar o download, pausa/retomada e verificação SHA-256. O download aprovado entra na fila antes de iniciar. Não executa jogos ou operações concorrentes de escrita/instalação durante a transferência.
+- Infinity Avatar 3D: personagem original local com geometria tridimensional, iluminação e oclusão por profundidade, paletas de pele/roupas, cabelo, rotação, piscar e três animações. Editor pelo Guia > Perfil > Avatar > START, salvamento local no perfil, sem dependência de recursos XAvatar/D3D9. A via oficial de avatar permanece disponível separadamente. Homologação XSDK/hardware pendente.
+- Android Remote 0.24.0-alpha: identifica pausas nos resultados de downloads quando a dashboard fornece o novo estado; compatibilidade com respostas anteriores mantida.
+
 ## V0.3.101 Alpha — compatibilidade do atualizador com FFmpeg integrado
 
 - Corrige a rejeição do Title ID 494E4635 da distribuição com FFmpeg. A verificação também mantém a compatibilidade com o preview 494E4633, recusa outros executáveis e conserva as verificações do pacote, manifesto, versão e commit.

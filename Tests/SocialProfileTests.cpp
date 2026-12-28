@@ -477,7 +477,9 @@ int main() {
     ProfileArt art=ProfileArt::Avatar;
     CHECK(NextProfileArt(art)==ProfileArt::Gamerpic);
     CHECK(ParseProfileArt("2",art)&&art==ProfileArt::Hidden);
-    CHECK(!ParseProfileArt("3",art)&&art==ProfileArt::Hidden);
+    CHECK(NextProfileArt(art)==ProfileArt::Local3D);
+    CHECK(ParseProfileArt("3",art)&&art==ProfileArt::Local3D);
+    CHECK(!ParseProfileArt("4",art)&&art==ProfileArt::Local3D);
     CHECK(NextProfileArt(art)==ProfileArt::Avatar);
     std::cout << "social profile checks passed\n";
     return 0;

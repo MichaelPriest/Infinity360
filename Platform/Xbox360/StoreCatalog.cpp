@@ -88,10 +88,8 @@ bool secureUrl(const std::string& value){
     return value.compare(0,8,"https://")==0&&value.size()<=1024&&value.find('#')==std::string::npos&&
         parsed.Parse(value)&&parsed.secure;
 }
-bool readProviders(const std::string& root,std::vector<StoreProvider>& providers){
-    providers.clear();const std::string path=root+"infinity360-providers.tsv";
-    if(!fileExists(path))return true;
-    std::string data,line;if(!readBound(path,16384,data))return false;
+bool parseProviders(const std::string& data,std::vector<StoreProvider>& providers){
+    providers.clear();std::string line;
     std::set<std::string> ids;std::istringstream rows(data);
     while(std::getline(rows,line)){
         if(!line.empty()&&line.back()=='\r')line.pop_back();
@@ -111,6 +109,38 @@ bool readProviders(const std::string& root,std::vector<StoreProvider>& providers
 }
 std::string providerFolder(const std::string& root){
     return FileWorkspace::Join(FileWorkspace::Join(root,"UserFiles"),"StoreCatalogs");
+}
+std::string providerConfig(const std::string& root){
+    return FileWorkspace::Join(providerFolder(root),"providers-config.tsv");
+}
+bool readProviders(const std::string& root,std::vector<StoreProvider>& providers){
+    providers.clear();const auto personal=savedFile(providerConfig(root));
+    const bool custom=fileExists(personal);
+    const auto path=custom?personal:savedFile(root+"infinity360-providers.tsv");
+    if(!fileExists(path))return true;
+    FileWorkspace ws(root);std::string data;
+    return (!custom||ws.CanReadPersonalFile(path))&&readBound(path,16384,data)&&parseProviders(data,providers);
+}
+std::string encodeProviders(const std::vector<StoreProvider>& providers){
+    std::ostringstream out;
+    for(const auto& p:providers)out<<p.id<<"\t"<<p.name<<"\t"<<p.url<<"\t"<<p.bytes<<"\t"<<p.sha256<<"\n";
+    return out.str();
+}
+std::string providerTicket(const std::string& old,const std::string& imported){
+    const std::string data=old+"\n# IMPORT\n"+imported;
+    StoreSha256 sha;sha.Update(reinterpret_cast<const unsigned char*>(data.data()),data.size());return sha.Finish();
+}
+bool saveProviders(const std::string& root,const std::vector<StoreProvider>& providers,std::string& error){
+    FileWorkspace ws(root);const auto personal=FileWorkspace::Join(root,"UserFiles");
+    const auto folder=providerFolder(root);
+    if(!ws.CanWrite(personal)||(!ws.CanWrite(folder)&&!ws.Create(personal,"StoreCatalogs"))){
+        error="Area pessoal indisponivel; habilite escrita.";return false;
+    }
+    const auto path=providerConfig(root);const auto data=encodeProviders(providers);
+    std::ofstream out((path+".tmp").c_str(),std::ios::binary|std::ios::trunc);
+    out.write(data.data(),static_cast<std::streamsize>(data.size()));out.close();
+    if(!out||!replaceSavedFile(path)){error="Falha ao gravar fontes.";return false;}
+    return true;
 }
 std::string providerFile(const std::string& root,const StoreProvider& provider){
     return FileWorkspace::Join(providerFolder(root),provider.id+".tsv");
@@ -207,6 +237,42 @@ bool StoreCatalog::Load() {
 bool StoreCatalog::SelectStorage(const std::string& id){
     FileWorkspace ws(root_);if(!StoreStorage::Save(ws,root_,id))return false;
     Load();return true;
+}
+bool StoreCatalog::PreviewProviders(std::vector<StoreProvider>& merged,std::string& ticket,std::string& error) const{
+    merged.clear();ticket.clear();error.clear();FileWorkspace ws(root_);
+    if(!readProviders(root_,merged)){error="Configuracao de fontes invalida.";return false;}
+    const auto path=FileWorkspace::Join(providerFolder(root_),"providers-import.tsv");
+    std::string data;std::vector<StoreProvider> imported;
+    if(!ws.CanReadPersonalFile(path)||!readBound(path,16384,data)||!parseProviders(data,imported)||imported.empty()){
+        error="Importe providers-import.tsv valido na pasta UserFiles/StoreCatalogs.";return false;
+    }
+    const auto previous=encodeProviders(merged);
+    for(const auto& entry:imported){
+        // StoreSourceDirectory uses local/reserved IDs; provider IDs must not shadow them.
+        if(entry.id=="local"||entry.id=="unity"){error="Identificador reservado.";return false;}
+        const auto it=std::find_if(merged.begin(),merged.end(),[&](const StoreProvider& p){return p.id==entry.id;});
+        if(it==merged.end())merged.push_back(entry);else *it=entry;
+    }
+    if(merged.size()>8){error="Limite de 8 fontes.";return false;}
+    ticket=providerTicket(previous,data);return true;
+}
+bool StoreCatalog::ConfirmProviders(const std::string& expected,std::string& error){
+    std::vector<StoreProvider> merged;std::string ticket;
+    if(!PreviewProviders(merged,ticket,error))return false;
+    if(expected.empty()||expected!=ticket){error="Fontes alteradas; revise novamente.";return false;}
+    if(!saveProviders(root_,merged,error))return false;
+    Load();return ProvidersValid();
+}
+bool StoreCatalog::DetachProvider(const StoreProvider& expected,std::string& error){
+    std::vector<StoreProvider> rows;
+    if(!readProviders(root_,rows)){error="Configuracao invalida.";return false;}
+    const auto match=std::find_if(rows.begin(),rows.end(),[&](const StoreProvider& p){
+        return p.id==expected.id&&p.url==expected.url&&p.sha256==expected.sha256&&p.bytes==expected.bytes&&p.name==expected.name;
+    });
+    if(match==rows.end()){error="Fonte alterada; revise novamente.";return false;}
+    rows.erase(match);
+    if(!saveProviders(root_,rows,error))return false;
+    Load();return ProvidersValid();
 }
 bool StoreCatalog::ImportProvider(const StoreProvider& provider,const std::string& data,std::string& error){
     error.clear();

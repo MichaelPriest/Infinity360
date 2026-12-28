@@ -142,6 +142,7 @@ static int captureScreens(const char* atlas,const char* destination) {
     }
     fs::current_path(previousDirectory);
 #endif
+    assert(StoreDownloadHistory::Save(dir,{{"Media Tools","",true,"verified"},{"Demo Theme","",false,"paused"},{"File Utility","",false,"failed"}}));
     ConsoleHome approved(dir,roots);approved.Load();assert(approved.ApprovedHeader());
     ok=save("01-inicio",approved)&&ok;
     {
@@ -159,9 +160,20 @@ static int captureScreens(const char* atlas,const char* destination) {
         approved.DrawDownload(canvas,view,demo,67108864,104857600,"4 MiB/s");
         approved.BrowseDownload(view,ConsoleHome::PageDown);assert(view.row==2);
         ok=writeFrame("117-download-fila")&&ok;
+        // Only the active item is protected from removal/reprioritization.
+        approved.ManageActiveDownload(view,ConsoleHome::Favorite,demo);
+        assert(view.notice.find("pacote ativo")!=std::string::npos);
+        view.row=0;approved.ManageActiveDownload(view,ConsoleHome::Accept,demo);
+        assert(view.notice.find("inicio")!=std::string::npos);
         approved.BrowseDownload(view,ConsoleHome::Refresh);assert(view.tab==0);
         approved.DrawDownload(canvas,view,demo,67108864,104857600,"4 MiB/s");
         ok=writeFrame("118-download")&&ok;
+        approved.BrowseDownload(view,ConsoleHome::Guide);assert(view.tab==3);
+        approved.DrawDownload(canvas,view,demo,67108864,104857600,"4 MiB/s");
+        ok=writeFrame("127-download-store")&&ok;
+        approved.BrowseDownload(view,ConsoleHome::Guide);assert(view.tab==4);
+        approved.DrawDownload(canvas,view,demo,67108864,104857600,"4 MiB/s");
+        ok=writeFrame("128-download-historico")&&ok;
         ConsoleHome library(dir,roots);library.Load();
         library.Press(ConsoleHome::Right);library.Press(ConsoleHome::Accept);
         ok=save("119-biblioteca",library)&&ok;
@@ -401,6 +413,11 @@ static int captureScreens(const char* atlas,const char* destination) {
             modern.Press(ConsoleHome::Back);modern.Press(ConsoleHome::PageDown);ok=save("66-store-moderna",modern)&&ok;
             modern.Press(ConsoleHome::Accept);ok=save("67-store-produto-moderno",modern)&&ok;
             modern.Press(ConsoleHome::Back);modern.Press(ConsoleHome::Search);ok=save("68-fontes-store",modern)&&ok;
+            fs::create_directories(root/"UserFiles/StoreCatalogs");
+            {std::ofstream sources(root/"UserFiles/StoreCatalogs/providers-import.tsv");sources<<"fixture\tCatalogo de teste\thttps://example.invalid/catalog.tsv\t3\t"<<std::string(64,'a')<<"\n";}
+            modern.Press(ConsoleHome::PageUp);ok=save("131-store-fontes-revisao",modern)&&ok;
+            modern.Press(ConsoleHome::Back);
+
             modern.Press(ConsoleHome::Back);modern.Press(ConsoleHome::Back);
             modern.Press(ConsoleHome::Right);modern.Press(ConsoleHome::Right);modern.Press(ConsoleHome::Accept);ok=save("69-iptv-moderno",modern)&&ok;
             LegacyFixtureHome profile(dir,roots);profile.Load();
@@ -445,7 +462,18 @@ static int captureScreens(const char* atlas,const char* destination) {
             profile.Press(ConsoleHome::PageDown);
             {std::ifstream in(dir+"aurorax-profile.txt");std::string data((std::istreambuf_iterator<char>(in)),{});assert(data.find("B\t1\n")!=std::string::npos);}
             profile.Press(ConsoleHome::PageDown);profile.Press(ConsoleHome::PageDown);
+            profile.Press(ConsoleHome::PageDown); // return to official display
             ok=save("75-avatar-diagnostico",profile)&&ok;
+            profile.Press(ConsoleHome::Guide);
+            ok=save("129-avatar-editor-3d",profile)&&ok;
+            profile.Press(ConsoleHome::Right);
+            profile.Press(ConsoleHome::Down);profile.Press(ConsoleHome::Right);
+            profile.Press(ConsoleHome::Down);profile.Press(ConsoleHome::Right);
+            profile.Press(ConsoleHome::PageDown);profile.Press(ConsoleHome::PageDown);
+            ok=save("130-avatar-personalizado-3d",profile)&&ok;
+            profile.Press(ConsoleHome::Accept);
+            {std::ifstream in(dir+"aurorax-profile.txt");std::string data((std::istreambuf_iterator<char>(in)),{});assert(data.find("B\t3\n")!=std::string::npos&&data.find("E\t21100\n")!=std::string::npos);}
+            profile.Press(ConsoleHome::PageDown); // restore official art for legacy diagnostics
             profile.Press(ConsoleHome::Back);assert(!profile.AvatarGuideOpen());
             {HomeCanvas frameCanvas;std::vector<unsigned char> frame(32*64*4,255);
              assert(frameCanvas.AvatarFrame(frame,32,64,0,0,100,100));
@@ -499,6 +527,16 @@ static int captureScreens(const char* atlas,const char* destination) {
 }
 
 int main(int argc,char** argv) {
+    {
+        using namespace InfinityAvatar3D;
+        Style s,parsed;assert(Style::Parse(s.Encode(),parsed)&&!Style::Parse("99999",parsed));
+        const auto a=Render(s,0),b=Render(s,0),c=Render(s,0,6);
+        assert(a==b&&a!=c&&a.size()==Width*Height*4);
+        size_t opaque=0;for(size_t i=3;i<a.size();i+=4)opaque+=a[i]!=0;
+        assert(opaque>Width*Height/8&&opaque<Width*Height*3/4);
+        s.Cycle(0,1);assert(Render(s,0)!=a);
+        s.pose=1;assert(Render(s,4)!=Render(s,20));
+    }
     if(argc==3)return captureScreens(argv[1],argv[2]);
     assert(argc==2);
     namespace fs=std::filesystem;
