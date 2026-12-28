@@ -2,7 +2,7 @@
 
 ![INFINITY 360](Platform/Xbox360/Assets/infinity-header.png)
 
-**Dashboard open-source para Xbox 360 · V0.3.99 Alpha (código-fonte)**
+**Dashboard open-source para Xbox 360 · V0.3.100 Alpha**
 
 **Controle** — L3 abre o Guide e BACK mostra as opções da tela. A seleciona e B fecha. L3+R3 captura a tela no XSDK. Para assumir a navegação com outro controle, solte o anterior e use o direcional, o analógico esquerdo ou L3 no novo controle. A troca cancela confirmações pendentes. No IPTV, L3 abre o Guide de consulta e START abre a lista de canais quando disponível ou alterna os controles da reprodução.
 
@@ -87,7 +87,7 @@ Na pasta de dados IPTV, crie `cloud360-remote.txt` com duas linhas: IPv4 privado
 
 ### Aplicativo Android INFINITY 360 Remote
 
-Projeto nativo: [Android/](Android/README.md). Interface Android SDK Material, tema claro/escuro e logo oficial INFINITY 360. Remote V0.22.0 Alpha (código), Material 3, Kotlin/Java e navegação inferior; idiomas PT/EN/ES parcialmente localizados. APK de teste: [GitHub Actions — Android Remote](https://github.com/MichaelPriest/Infinity360/actions/workflows/android-remote.yml), artefato `infinity360-remote-debug` quando a compilação concluir com sucesso. O aplicativo controla a dashboard e o player IPTV por rede local, consulta biblioteca e loja, solicita downloads no Xbox e transfere arquivos por FTP; não reproduz conteúdo no telefone. A release unificada inclui o APK de teste somente após compilação e validação bem-sucedidas.
+Projeto nativo: [Android/](Android/README.md). Interface Android SDK Material, tema claro/escuro e logo oficial INFINITY 360. Remote V0.23.0 Alpha, Material 3, Kotlin/Java e navegação inferior; idiomas PT/EN/ES parcialmente localizados. APK de teste: [GitHub Actions — Android Remote](https://github.com/MichaelPriest/Infinity360/actions/workflows/android-remote.yml), artefato `infinity360-remote-debug` quando a compilação concluir com sucesso. O aplicativo controla a dashboard e o player IPTV por rede local, consulta biblioteca e loja, solicita downloads no Xbox e transfere arquivos por FTP; não reproduz conteúdo no telefone. A release unificada inclui o APK de teste somente após compilação e validação bem-sucedidas.
 
 ## Interface Android — APK
 

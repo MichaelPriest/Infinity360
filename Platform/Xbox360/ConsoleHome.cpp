@@ -7161,4 +7161,3 @@ void ConsoleHome::DrawWeatherPanel(HomeCanvas& c)const{
     }
     InfinityButtons::Strip(c,48,600,"Y Atualizar | B Voltar | Minima / maxima | Fonte: Open-Meteo",18,Lime,1170);
 }
-

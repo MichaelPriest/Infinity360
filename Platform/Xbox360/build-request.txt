@@ -1,3 +1,5 @@
-INFINITY 360 development validation
-Baseline: 8e5268df96ec31e31a345672bb9e3739bf53856b
-Validate stable scene rendering, crisp overlays and D-pad settings navigation. Development artifacts only.
+INFINITY 360 V0.3.100 Alpha + Remote 0.23.0 Alpha
+Requested: 2026-12-27
+Baseline: 4c77572d7067156042d65636238d1e80e250b6b5
+Build and publish the unified prerelease on main after all gates pass.
+Standard XSDK with FFmpeg, Android debug APK, update package and matching sources.

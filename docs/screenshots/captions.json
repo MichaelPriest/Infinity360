@@ -56,6 +56,14 @@
     "title": "Biblioteca e conteúdo de jogos",
     "images": [
       {
+        "stem": "119-biblioteca",
+        "caption": "Biblioteca em grade com categorias e capa selecionada"
+      },
+      {
+        "stem": "120-biblioteca-foco",
+        "caption": "Mudança de foco na grade de jogos pelo direcional"
+      },
+      {
         "stem": "02-biblioteca",
         "caption": "Biblioteca — visualização em lista"
       },
@@ -208,6 +216,18 @@
       {
         "stem": "39-notificacoes-alertas",
         "caption": "Notificações — filtro Atenção"
+      },
+      {
+        "stem": "116-download-biblioteca",
+        "caption": "Biblioteca durante uma transferência"
+      },
+      {
+        "stem": "117-download-fila",
+        "caption": "Fila nativa durante um download da loja"
+      },
+      {
+        "stem": "118-download",
+        "caption": "Progresso e velocidade da transferência"
       }
     ]
   },
@@ -319,6 +339,14 @@
       {
         "stem": "37-espanol",
         "caption": "Configurações do console — idioma espanhol"
+      },
+      {
+        "stem": "114-tema-1",
+        "caption": "Tela inicial com o tema azul"
+      },
+      {
+        "stem": "115-tema-3",
+        "caption": "Tela inicial com o tema violeta"
       }
     ]
   },
@@ -393,6 +421,10 @@
       {
         "stem": "88-config-tema-6",
         "caption": "Editor de configurações — Grafite"
+      },
+      {
+        "stem": "89-config-tema-7",
+        "caption": "Editor de configurações — Infinity Definitive"
       }
     ]
   },
@@ -418,7 +450,7 @@
     ]
   },
   {
-    "title": "Navegacao contextual",
+    "title": "Navegação contextual",
     "images": [
       {
         "stem": "93-opcoes-contextuais",
@@ -523,6 +555,47 @@
       {
         "stem": "113-vidro-opaco",
         "caption": "Modo opaco opcional"
+      }
+    ]
+  },
+  {
+    "title": "Preferências, recursos e controles",
+    "images": [
+      {
+        "stem": "111-aparencia",
+        "caption": "Preferências de aparência"
+      },
+      {
+        "stem": "112-recursos",
+        "caption": "Recursos do console"
+      },
+      {
+        "stem": "113-recursos-rede",
+        "caption": "Recursos de rede"
+      },
+      {
+        "stem": "121-categorias-config",
+        "caption": "Navegação pelas categorias de configurações"
+      },
+      {
+        "stem": "122-categorias-recursos",
+        "caption": "Navegação pelas categorias de recursos"
+      },
+      {
+        "stem": "123-controles",
+        "caption": "Configurações do controle"
+      },
+      {
+        "stem": "124-teste-controle",
+        "caption": "Teste dos botões do controle"
+      },
+      {
+        "stem": "125-teste-direcional",
+        "caption": "Teste do direcional"
+      },
+      {
+        "stem": "126-resumo-controle",
+        "caption": "Resumo do teste do controle"
       }
     ]
   }

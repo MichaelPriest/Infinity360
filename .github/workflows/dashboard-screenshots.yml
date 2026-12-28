@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   render:
+    concurrency: gallery-publish-${{ github.ref }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -32,37 +33,18 @@ jobs:
           set -o pipefail
           build/console_home_tests Platform/Xbox360/Assets/home.tga "$RUNNER_TEMP/infinity-frames" 2>&1 | tee "$RUNNER_TEMP/infinity-render-logs/render.log"
           python3 - <<'PY'
-          import os, pathlib, struct, zlib
+          import json, os, pathlib, struct, zlib
           frames = pathlib.Path(os.environ["RUNNER_TEMP"]) / "infinity-frames"
           output = pathlib.Path("docs/screenshots")
           output.mkdir(parents=True, exist_ok=True)
           images = sorted(frames.glob("*.ppm"))
-          assert len(images) == 113, len(images)
-          assert all((frames / name).is_file() for name in ('79-scripts-legendas.ppm', '80-grade-legendas.ppm', '81-lista-legendas.ppm'))
-          assert (frames / '78-perfis-home.ppm').is_file()
-          assert (frames / '77-permissoes-xbox.ppm').is_file()
-          assert (frames / '76-comunicacao-xbox.ppm').is_file()
-          assert (frames / '75-avatar-diagnostico.ppm').is_file()
-          assert (frames / '74-avatar-perfil-teste.ppm').is_file()
-          assert (frames / '73-amigos-xbox.ppm').is_file()
-          assert (frames / '72-home-grupos.ppm').is_file()
-          assert (frames / '70-perfil-teste.ppm').is_file() and (frames / '71-guia-perfil-teste.ppm').is_file()
-          assert (frames / '68-fontes-store.ppm').is_file() and (frames / '69-iptv-moderno.ppm').is_file()
-          assert (frames / '65-detalhes-moderno.ppm').is_file() and (frames / '66-store-moderna.ppm').is_file() and (frames / '67-store-produto-moderno.ppm').is_file()
-          assert (frames / "54-layout-1.ppm").is_file() and (frames / "62-layout-9.ppm").is_file()
-          assert (frames / "63-biblioteca-grade.ppm").is_file() and (frames / "64-biblioteca-filtros.ppm").is_file()
-          assert (frames / "53-aparencia.ppm").is_file()
-          assert (frames / "52-conquistas-gpd.ppm").is_file()
-          assert (frames / "51-perfis-saves.ppm").is_file()
-          assert (frames / "50-link-opcoes.ppm").is_file()
-          assert (frames / "48-smb.ppm").is_file() and (frames / "49-smb-config.ppm").is_file()
-          assert (frames / "47-refrigeracao.ppm").is_file()
-          assert (frames / "46-energia.ppm").is_file()
-          assert (frames / "42-marcos-locais.ppm").is_file()
-          assert (frames / '40-guia-rapido.ppm').is_file() and (frames / '41-guia-edicao.ppm').is_file()
-          assert (frames / '36-english.ppm').is_file() and (frames / '37-espanol.ppm').is_file()
-          assert (frames / "29-rede-udp.ppm").is_file()
-          assert (frames / "28-video-kernel.ppm").is_file()
+          groups=json.loads((output/"captions.json").read_text(encoding="utf-8"))
+          entries=[entry for group in groups for entry in group["images"]]
+          expected={entry["stem"] for entry in entries}
+          rendered={p.stem for p in images}
+          assert expected and len(expected)==len(entries), "Empty or duplicate captions"
+          assert all(entry["caption"].strip() for entry in entries)
+          assert rendered==expected, f"Missing frames: {sorted(expected-rendered)}. Missing captions: {sorted(rendered-expected)}"
           def chunk(kind, data):
               return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind+data)&0xffffffff)
           for image in images:
@@ -79,13 +61,6 @@ jobs:
           start="<!-- NATIVE-GALLERY-BEGIN -->"
           end="<!-- NATIVE-GALLERY-END -->"
           assert contents.count(start)==1 and contents.count(end)==1
-          import json
-          groups=json.loads((output/"captions.json").read_text(encoding="utf-8"))
-          entries=[entry for group in groups for entry in group["images"]]
-          assert len(entries)==len(images)
-          assert len({entry["stem"] for entry in entries})==len(images)
-          assert {entry["stem"] for entry in entries}=={p.stem for p in images}
-          assert all(entry["caption"].strip() for entry in entries)
           sha=os.environ["GITHUB_SHA"]
           lines=[f"**{len(images)} capturas nativas** — commit [{sha[:12]}](https://github.com/MichaelPriest/Infinity360/commit/{sha}).", "", "As legendas descrevem o conteúdo exibido e o modo de acesso. As capturas usam dados de teste; diagnósticos, perfis e integrações indisponíveis não demonstram funcionamento físico.", ""]
           for group in groups:
@@ -121,7 +96,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/screenshots
           if git diff --cached --quiet; then exit 0; fi
-          git fetch origin "$GITHUB_REF_NAME"
-          test "$(git rev-parse "origin/$GITHUB_REF_NAME")" = "$GITHUB_SHA" || { echo "::error::Branch advanced during capture; request a fresh gallery for the new source."; exit 1; }
+          git fetch --no-tags origin "$GITHUB_REF_NAME"
+          # A concurrent Android gallery may have updated only its docs.
+          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- . ':(exclude)docs/android-screenshots/**' ':(exclude)README.md'; then
+            echo "::warning::Source changed during capture. Screenshots retained as an artifact."
+            exit 0
+          fi
+          git switch --detach FETCH_HEAD
           git commit -m "docs: refresh native dashboard screenshots"
           git push origin "HEAD:$GITHUB_REF_NAME"

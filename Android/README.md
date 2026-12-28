@@ -1,4 +1,4 @@
-# INFINITY 360 Remote — Android 0.22.0 Alpha
+# INFINITY 360 Remote — Android 0.23.0 Alpha
 
 Controle remoto nativo do Cloud360 IPTV via Wi-Fi local. Android 6.0 ou superior. Não reproduz vídeos no celular.
 

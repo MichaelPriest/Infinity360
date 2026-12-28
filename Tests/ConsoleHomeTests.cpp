@@ -2341,4 +2341,3 @@ int main(int argc,char** argv) {
     {std::ifstream in(storeRoot/"infinity360-events.log");std::string log((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>());assert(log.find("Pedido da loja salvo")!=std::string::npos);}
     fs::remove_all(root);
 }
-
