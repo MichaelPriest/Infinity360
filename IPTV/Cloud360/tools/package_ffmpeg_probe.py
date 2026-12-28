@@ -143,6 +143,8 @@ def main():
     (preview/"infinity-preview.txt").write_text("INFINITY360-XSDK-PREVIEW\n")
     for filename in ("aurorax-store.tsv","infinity360-providers.tsv","infinity360-store-hosts.txt","FONTES.txt"):
         shutil.copy2(args.repo/"Platform/Xbox360/StoreDefaults"/filename,preview)
+    shutil.copytree(args.repo/"Platform/Xbox360/StoreDefaults/Catalogs",preview/"StoreCatalogs",dirs_exist_ok=True)
+    shutil.copy2(args.repo/"Platform/Xbox360/ReleaseDefaults/IPTV-FONTES.txt",preview)
     for filename in ("aurorax-profile.txt","enable-content-backup.txt","enable-package-import.txt","enable-file-writes.txt","enable-https-store.txt","enable-store-install.txt","enable-xboxunity.txt","enable-xex-launch.txt","enable-continuous-session.txt","enable-dvd-install.txt","enable-iptv-playback.txt","infinity360-iptv-bitrate.txt","infinity360-iptv-network.txt","infinity360-store-network.txt"):
         shutil.copy2(args.repo/"Platform/Xbox360/ReleaseDefaults"/filename,preview)
     (stage/"bin"/"VERSION.txt").write_text(version+"\n")
@@ -205,6 +207,12 @@ def main():
         assert z.read("MenuPreview/enable-https-store.txt")==b"ENABLE-HTTPS-STORE\n"
         assert [n for n in z.namelist() if n.endswith(".xex")] == ["default.xex"]
         assert b"#EXTINF:" in z.read("MenuPreview/playlist.m3u")
+        for line in z.read("MenuPreview/infinity360-providers.tsv").decode("utf-8").splitlines():
+            if line and not line.startswith("#"):
+                provider,_,_,size,digest=line.split("\t")
+                data=z.read("MenuPreview/StoreCatalogs/"+provider+".tsv")
+                assert len(data)==int(size) and hashlib.sha256(data).hexdigest()==digest
+        assert "MenuPreview/IPTV-FONTES.txt" in z.namelist()
         for script in ("Dispositivo.lua", "Tipo.lua", "Title-ID.lua", "Versao.lua"):
             assert z.read(f"MenuPreview/Scripts/Subtitles/{script}") == (preview/subtitle_dir/script).read_bytes()
         for script in ("catalog.tsv","source.tsv","Favoritos.lua","Inverter.lua","Resumo.lua"):

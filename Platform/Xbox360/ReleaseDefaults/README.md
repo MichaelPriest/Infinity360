@@ -14,6 +14,12 @@ Para trocar de controle, deixe os dois em repouso e use o direcional, o analógi
 
 No IPTV, use o analógico esquerdo ou o direcional para navegar no Guide, na lista de canais ou na seleção de qualidade. Durante a reprodução sem menus, o analógico não troca de canal nem avança o vídeo.
 
+## Catalogos incluidos
+
+A Store traz os sete registros anteriores e cinco pacotes adicionais em snapshots de releases oficiais Nexus, X-Store e Homebrew. Os TSVs em StoreCatalogs sao carregados offline somente quando seus tamanhos e SHA-256 correspondem a infinity360-providers.tsv ou a configuracao pessoal. LB em Fontes revisa o arquivo de importacao pessoal; se ausente, revisa as fontes do pacote para incorporar os novos defaults. O catalogo remoto original dessas outras lojas nao foi presumido.
+
+A playlist.m3u inclui a TV publica brasileira e duas fontes legislativas internacionais. Consulte IPTV-FONTES.txt para endereços, termos e resultado de validacao dos manifestos. O ZIP de atualizacao somente da dashboard preserva os dados do usuario; copie os TSVs e a lista do ZIP completo se desejar os novos recursos em uma instalacao existente. Preserve sua playlist pessoal e use uma copia em Listas/TV.
+
 ## Listas IPTV adicionais
 
 Copie listas M3U/M3U8 autorizadas em MenuPreview/Listas (TV, Filmes, Series, Animes, Desenhos, Nexus e Series360), ou nas pastas IPTV, Nexus, Series360, Cinema e Andromeda. A descoberta percorre até três níveis internos, 128 diretórios e 512 listas. Abra Cloud360 > Fontes e selecione a lista; Y atualiza a descoberta. Cada catálogo é carregado separadamente para preservar caminhos relativos, logos e XMLTV. Os endereços continuam sujeitos à política de rede e compatibilidade do player. Referências externas sem integração não são reproduzidas. Não inclui listas proprietárias nem credenciais.

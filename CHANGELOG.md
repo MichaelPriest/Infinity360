@@ -1,5 +1,11 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.103 Alpha — catálogos incluídos
+
+- Cinco pacotes de releases oficiais Xbox 360 adicionais (Nexus Horizon 1.4, X-Store 0.2.15, Salvia 360, AdvanXe360 e 360Central). Três snapshots curados, disponíveis offline e limitados pelo tamanho e SHA-256 da configuração autorizada. Não inclui catálogos comerciais originais das lojas externas.
+- Cloud360: Canal Gov, Canal Educação, Folketinget e New Zealand Parliament TV, com fonte oficial e atribuição; seis manifestos HLS confirmados de sete na data da revisão. TV Senado preservado, conexão pendente. Sem transferência de mídia nem homologação de reprodução no console.
+- Pacote completo inclui os catálogos e documentação IPTV. Instalação existente pode revisar/mesclar os novos defaults sem apagar fontes pessoais.
+
 ## V0.3.102 Alpha — Store, central de downloads e Infinity Avatar 3D
 
 - Store: filtro de baixáveis, instalados, atualizações e fila. Central de fontes com importação de configuração TSV, revisão de URL e SHA-256, confirmação vinculada ao conteúdo revisado e desativação sem excluir cache ou pacotes. Catálogos de terceiros continuam sujeitos a autorização, formato, tamanho, host e hash; não foram inventados endpoints.

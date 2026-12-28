@@ -12,7 +12,7 @@ struct StoreProvider {
     std::string id,name,url,sha256;
     unsigned long long bytes=0;
     size_t items=0;
-    bool cached=false;
+    bool cached=false,bundled=false;
 };
 struct StoreProgress {
     enum State { Unknown, Receiving, Verified, Failed, NativeVerified, NativePaused };

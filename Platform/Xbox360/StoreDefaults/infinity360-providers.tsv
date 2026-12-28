@@ -1,2 +1,5 @@
 # id	name	https_url	bytes	sha256
-# Local Homebrew catalogue is bundled in aurorax-store.tsv. Add pinned TSV providers here.
+# Snapshots mantidos pelo Infinity360; nao sao APIs originais de terceiros.
+andromeda	Nexus | releases oficiais	https://raw.githubusercontent.com/MichaelPriest/Infinity360/main/Platform/Xbox360/StoreDefaults/Catalogs/andromeda.tsv	411	7c6c2c9d46669040ade72cfd6904c7bb41018eed091232c4b15349425849b05c
+xstore	X-Store | aplicativo oficial	https://raw.githubusercontent.com/MichaelPriest/Infinity360/main/Platform/Xbox360/StoreDefaults/Catalogs/xstore.tsv	411	2f2820c60c89cebab23390c505709b381ef454bddf2a832b0f756fb8c32e467e
+homebrewplus	Homebrew | releases oficiais	https://raw.githubusercontent.com/MichaelPriest/Infinity360/main/Platform/Xbox360/StoreDefaults/Catalogs/homebrewplus.tsv	960	d8f1c212cc9ee25afd047f2126ba45361df02002be6a0950adddad7050aa527e

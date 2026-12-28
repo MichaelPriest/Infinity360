@@ -225,8 +225,13 @@ bool StoreCatalog::Load() {
     for(auto& provider:providers_){
         const auto path=savedFile(providerFile(root_,provider));
         std::vector<StoreItem> entries;
-        if(ws.CanReadPersonalFile(path)&&readBound(path,MaxProviderBytes,data)&&providerItems(provider,data,items_,entries)){
-            provider.cached=true;provider.items=entries.size();
+        const bool personal=ws.CanReadPersonalFile(path)&&readBound(path,MaxProviderBytes,data)&&providerItems(provider,data,items_,entries);
+        // Packaged snapshots are read-only, still bound to the configured size/digest.
+        // Missing or corrupt personal caches fall back only to matching trusted pins.
+        const auto seed=FileWorkspace::Join(FileWorkspace::Join(root_,"StoreCatalogs"),provider.id+".tsv");
+        const bool bundled=!personal&&ws.CanReadFile(seed)&&readBound(seed,MaxProviderBytes,data)&&providerItems(provider,data,items_,entries);
+        if(personal||bundled){
+            provider.cached=true;provider.bundled=bundled;provider.items=entries.size();
             for(auto& item:entries)item.storage=storage_;
             items_.insert(items_.end(),entries.begin(),entries.end());
         }
@@ -241,10 +246,14 @@ bool StoreCatalog::SelectStorage(const std::string& id){
 bool StoreCatalog::PreviewProviders(std::vector<StoreProvider>& merged,std::string& ticket,std::string& error) const{
     merged.clear();ticket.clear();error.clear();FileWorkspace ws(root_);
     if(!readProviders(root_,merged)){error="Configuracao de fontes invalida.";return false;}
-    const auto path=FileWorkspace::Join(providerFolder(root_),"providers-import.tsv");
+    const auto input=FileWorkspace::Join(providerFolder(root_),"providers-import.tsv");
+    // If no personal import is supplied, review the packaged defaults. This lets
+    // existing installations add new official sources without replacing custom configuration.
+    const bool custom=fileExists(input);
+    const auto path=custom?input:root_+"infinity360-providers.tsv";
     std::string data;std::vector<StoreProvider> imported;
-    if(!ws.CanReadPersonalFile(path)||!readBound(path,16384,data)||!parseProviders(data,imported)||imported.empty()){
-        error="Importe providers-import.tsv valido na pasta UserFiles/StoreCatalogs.";return false;
+    if(!(custom?ws.CanReadPersonalFile(path):ws.CanReadFile(path))||!readBound(path,16384,data)||!parseProviders(data,imported)||imported.empty()){
+        error="Nenhuma lista valida. Use UserFiles/StoreCatalogs/providers-import.tsv.";return false;
     }
     const auto previous=encodeProviders(merged);
     for(const auto& entry:imported){

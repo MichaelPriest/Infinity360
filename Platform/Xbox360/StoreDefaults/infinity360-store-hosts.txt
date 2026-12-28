@@ -12,3 +12,7 @@ api.open-meteo.com
 stream3.camara.gov.br
 tv.senado.leg.br
 tvbrasil-stream.ebc.com.br
+canalgov-stream.ebc.com.br
+canaleducacao-stream.ebc.com.br
+cdnapi.kaltura.com
+ptvlive.kordia.net.nz

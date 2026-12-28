@@ -150,6 +150,9 @@ jobs:
               archive.write(release_defaults/"README.md", "MenuPreview/LEIA-ME-RECURSOS.txt")
               for filename in ("aurorax-store.tsv", "infinity360-providers.tsv", "infinity360-store-hosts.txt", "FONTES.txt"):
                   archive.write("Platform/Xbox360/StoreDefaults/"+filename, "MenuPreview/"+filename)
+              for manifest in Path("Platform/Xbox360/StoreDefaults/Catalogs").glob("*.tsv"):
+                  archive.write(manifest, "MenuPreview/StoreCatalogs/"+manifest.name)
+              archive.write(release_defaults/"IPTV-FONTES.txt", "MenuPreview/IPTV-FONTES.txt")
               archive.writestr("MenuPreview/UserFiles/", "")
               archive.writestr("MenuPreview/UserFiles/ContentImport/", "")
               archive.write(release_defaults/"playlist.m3u", "MenuPreview/playlist.m3u")
