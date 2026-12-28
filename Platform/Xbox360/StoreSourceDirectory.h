@@ -13,6 +13,10 @@ inline const std::vector<Reference>& References(){
     return rows;
 }
 struct Row {std::string id,name,note;int provider=-1;bool filter=true;};
+inline std::string ProviderNote(const StoreProvider& p){
+    if(!p.cached)return "Configurado; sincronize";
+    return std::to_string(p.items)+(p.bundled?" itens incluidos (snapshot)":" itens em cache");
+}
 inline std::vector<Row> Rows(const std::vector<StoreProvider>& providers){
     std::vector<Row> rows={{"*","Todos os catalogos","Itens locais e caches aprovados",-1,true},
                            {"","Catalogo local / Homebrew","Itens incluidos e importados localmente",-1,true},
@@ -21,7 +25,7 @@ inline std::vector<Row> Rows(const std::vector<StoreProvider>& providers){
         Row row{ref.id,ref.label,ref.note,-1,true};
         for(size_t i=0;i<providers.size();++i)if(providers[i].id==ref.id){
             row.provider=static_cast<int>(i);
-            row.note=providers[i].cached?std::to_string(providers[i].items)+" itens em cache":"Configurado; sincronize";
+            row.name=providers[i].name;row.note=ProviderNote(providers[i]);
             break;
         }
         rows.push_back(row);
@@ -29,7 +33,7 @@ inline std::vector<Row> Rows(const std::vector<StoreProvider>& providers){
     for(size_t i=0;i<providers.size();++i){
         const auto& p=providers[i];bool known=false;
         for(const auto& ref:References())if(p.id==ref.id){known=true;break;}
-        if(!known)rows.push_back({p.id,p.name,p.cached?std::to_string(p.items)+" itens em cache":"Configurado; sincronize",static_cast<int>(i),true});
+        if(!known)rows.push_back({p.id,p.name,ProviderNote(p),static_cast<int>(i),true});
     }
     return rows;
 }

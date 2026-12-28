@@ -1,0 +1,42 @@
+Cloud360 IPTV — fontes públicas, revisão 28/12/2026
+
+A lista padrão contém referências diretas aos distribuidores oficiais.
+A dashboard não retransmite nem grava esses canais. Não inclui listas pagas,
+credenciais, proxies de canais comerciais ou acesso a conteúdo restrito.
+A disponibilidade muda com eventos, região e condições do provedor.
+
+Brasil:
+- TV Câmara (Câmara dos Deputados): https://www.camara.leg.br/tv/aovivo
+  Manifesto HLS da página embed oficial: HTTPS 200.
+- TV Senado: https://www12.senado.leg.br/tv/
+  Entrada anterior preservada; o teste de conexão retornou HTTP 503.
+- TV Brasil (EBC): https://tvbrasil.ebc.com.br/webtv
+  Manifesto do embed oficial: HTTPS 200.
+- Canal Gov (EBC): https://canalgov.ebc.com.br/ao-vivo
+  Manifesto do embed oficial https://aovivo.ebc.com.br/embed-canalgov.html: HTTPS 200.
+- Canal Educação (EBC/MEC): https://canaleducacao.ebc.com.br/ao-vivo
+  Manifesto do embed oficial https://aovivo.ebc.com.br/embed-canaleducacao.html: HTTPS 200.
+
+Legislativo internacional (programação conforme sessões, sem anúncios adicionais):
+- Folketinget / Parlamento da Dinamarca:
+  https://www.ft.dk/da/aktuelt/tv-fra-folketinget/tv_kanalen_folketinget
+  Termos e atribuição: https://www.ft.dk/aktuelt/webtv/deling-og-rettigheder
+  Fonte HLS identificada no catálogo Parliament Streams: HTTPS 200.
+- New Zealand Parliament TV / Parlamento da Nova Zelândia:
+  https://videos.parliament.nz/
+  Termos: https://www3.parliament.nz/en/get-involved/information-for-the-press/parliament-tv-terms-and-conditions/
+  Fonte HLS identificada no catálogo Parliament Streams: HTTPS 200.
+  Preserve o contexto, crédito, caráter não comercial e sinal sem alteração.
+
+Referência de descoberta (apenas metadados dos canais legislativos selecionados):
+https://github.com/dlq/parliament-streams/blob/main/data/channels.json
+Não foi incluído automaticamente o restante do catálogo externo.
+A Câmara da República Tcheca publica endereço externo, mas não foi acrescentada
+porque o manifesto retornou HTTP 404 durante a revisão.
+Listagem: https://www.psp.cz/stream/1
+
+A validação acima acessou somente os manifestos de texto HLS, não segmentos de
+áudio/vídeo, sem autenticação e sem seguir redirecionamentos. Não confirma
+decodificação, resolução ou reprodução no Xbox 360. Para usar outras listas,
+copie arquivos M3U/M3U8 autorizados a Listas/TV, Filmes, Series, Animes, Desenhos,
+Nexus, Series360, IPTV ou Andromeda. O player mantém a política de TLS e rede.

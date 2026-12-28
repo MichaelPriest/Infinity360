@@ -12,7 +12,7 @@ struct StoreProvider {
     std::string id,name,url,sha256;
     unsigned long long bytes=0;
     size_t items=0;
-    bool cached=false;
+    bool cached=false,bundled=false;
 };
 struct StoreProgress {
     enum State { Unknown, Receiving, Verified, Failed, NativeVerified, NativePaused };
@@ -38,6 +38,10 @@ public:
     bool SelectStorage(const std::string& id);
     const std::vector<StoreProvider>& Providers() const{return providers_;}
     bool ProvidersValid() const{return providersValid_;}
+    // Preview and confirm a bounded manifest from UserFiles/StoreCatalogs/providers-import.tsv.
+    bool PreviewProviders(std::vector<StoreProvider>& merged,std::string& ticket,std::string& error) const;
+    bool ConfirmProviders(const std::string& ticket,std::string& error);
+    bool DetachProvider(const StoreProvider& expected,std::string& error);
     bool ImportProvider(const StoreProvider& provider,const std::string& data,std::string& error);
     const std::vector<StoreItem>& Items() const {return items_;}
     bool Request(const StoreItem& item);

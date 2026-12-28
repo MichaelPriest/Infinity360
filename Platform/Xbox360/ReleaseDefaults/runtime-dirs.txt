@@ -24,3 +24,4 @@ Scripts/Filters
 Scripts/Sorts
 Scripts/Subtitles
 Scripts/Repository
+UserFiles/StoreCatalogs

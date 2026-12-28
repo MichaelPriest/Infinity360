@@ -23,6 +23,7 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME aurora_import COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/Tests/AuroraImportTests.py)
     add_test(NAME store_download COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/Tests/StoreDownloadTests.py)
     add_test(NAME nexus_import COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/Tests/NexusImportTests.py)
+    add_test(NAME default_catalogs COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/Tests/DefaultCatalogsTest.py)
 endif()
 
 # Exercise the same menu, artwork loader and M3U code used by the XDK presenter.
@@ -118,7 +119,7 @@ add_executable(store_package_tests Tests/StorePackageTests.cpp Platform/Xbox360/
 target_include_directories(store_package_tests PRIVATE Platform/Xbox360 Source)
 target_sources(store_package_tests PRIVATE Platform/Xbox360/DiscInstaller.cpp Platform/Xbox360/StorageInfo.cpp)
 target_link_libraries(store_package_tests PRIVATE aurorax_core)
-add_test(NAME store_package COMMAND store_package_tests)
+add_test(NAME store_package COMMAND store_package_tests ${CMAKE_SOURCE_DIR})
 
 # Native ZIP installer regression, using the same pinned decompressor as XSDK.
 if(DEFINED INFINITY_MINIZ_DIR AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND Python3_Interpreter_FOUND)

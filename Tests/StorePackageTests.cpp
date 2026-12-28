@@ -4,13 +4,28 @@
 #include "DashboardOnlineApproval.h"
 #include "StoreLaunchAlias.h"
 #include "StoreStorage.h"
+#include "StoreDownloadHistory.h"
 #include "TransferRate.h"
 #include "DiscInstaller.h"
 #include <cassert>
 #include <filesystem>
 #include <fstream>
 namespace fs=std::filesystem;
-int main(){
+int main(int argc,char** argv){
+    if(argc==2){
+        const auto src=fs::path(argv[1])/"Platform/Xbox360/StoreDefaults";
+        const auto destination=fs::temp_directory_path()/"infinity-store-defaults-test";
+        fs::remove_all(destination);fs::create_directories(destination/"StoreCatalogs");
+        for(const auto* name:{"aurorax-store.tsv","infinity360-providers.tsv","infinity360-store-hosts.txt"})
+            fs::copy_file(src/name,destination/name);
+        for(const auto& entry:fs::directory_iterator(src/"Catalogs"))
+            fs::copy_file(entry.path(),destination/"StoreCatalogs"/entry.path().filename());
+        StoreCatalog packaged(destination.string()+"/");
+        assert(packaged.Load()&&packaged.ProvidersValid()&&packaged.Providers().size()==3&&packaged.Items().size()==12);
+        for(const auto& p:packaged.Providers())assert(p.cached&&p.bundled&&p.items>0);
+        for(const auto& i:packaged.Items())assert(StoreHostPolicy::Allowed(i.url,destination.string()+"/"));
+        fs::remove_all(destination);
+    }
     {
         StoreItem item{};item.id="swanstation";item.category="emulator";item.sha256="9eae76effddb10a1c1b4c7e5f852b64018842b01eea7c00a3c31c993a51a0d25";
         assert(StoreLaunchAlias::Entry(item)=="swanstation.xex");
@@ -201,6 +216,62 @@ int main(){
     assert(offline.Load());assert(offline.Providers().empty());
     assert(offline.OrphanNativeCount()==1);assert(offline.PruneOrphanNative());assert(offline.OrphanNativeCount()==0);
     assert(offline.Load());assert(offline.OrphanNativeCount()==0);
+    // Review ticket binds both the import and existing config; detach preserves cache.
+    const auto import=root/"UserFiles/StoreCatalogs/providers-import.tsv";
+    const auto writeImport=[&](const std::string& name){
+        std::ofstream f(import);f<<"test\t"<<name<<"\thttps://example.org/catalog.tsv\t"<<catalogRow.size()<<"\t"<<pinned<<"\n";
+    };
+    writeImport("Reviewed source");std::vector<StoreProvider> review;std::string ticket;
+    assert(offline.PreviewProviders(review,ticket,providerError)&&review.size()==1&&ticket.size()==64);
+    writeImport("Modified source");
+    assert(!offline.ConfirmProviders(ticket,providerError));
+    writeImport("Reviewed source");assert(offline.PreviewProviders(review,ticket,providerError));
+    assert(offline.ConfirmProviders(ticket,providerError));assert(offline.Providers().size()==1&&offline.Providers()[0].cached);
+    const auto detach=offline.Providers()[0];
+    assert(offline.DetachProvider(detach,providerError));assert(offline.Providers().empty());
+    assert(fs::exists(root/"UserFiles/StoreCatalogs/test.tsv"));assert(!offline.DetachProvider(detach,providerError));
+    {std::ofstream f(import);f<<"bad\tInsecure\thttp://example.org/catalog.tsv\t1\t"<<pinned<<"\n";}
+    assert(!offline.PreviewProviders(review,ticket,providerError));
+    // Factory snapshots are recognized offline, but never bypass personal revocation or pins.
+    {
+        const auto isolated=root/"bundled";fs::create_directories(isolated/"StoreCatalogs");
+        fs::create_directories(isolated/"UserFiles/StoreCatalogs");
+        const auto bundledBase=isolated.string()+"/";
+        {std::ofstream config(isolated/"infinity360-providers.tsv");
+         config<<"test\tPackaged fixture\thttps://example.org/catalog.tsv\t"<<catalogRow.size()<<"\t"<<pinned<<"\n";}
+        {std::ofstream seed(isolated/"StoreCatalogs/test.tsv",std::ios::binary);seed<<catalogRow;}
+        StoreCatalog shipped(bundledBase);assert(shipped.Load()&&shipped.Providers().size()==1);
+        assert(shipped.Providers()[0].cached&&shipped.Providers()[0].bundled&&shipped.Items().size()==1);
+        assert(shipped.Items()[0].id=="test-demo"&&StoreSourceDirectory::Matches("test",shipped.Items()[0]));
+        {std::ofstream badSeed(isolated/"StoreCatalogs/test.tsv",std::ios::app);badSeed<<"x";}
+        assert(shipped.Load()&&!shipped.Providers()[0].cached&&shipped.Items().empty());
+        {std::ofstream seed(isolated/"StoreCatalogs/test.tsv",std::ios::binary|std::ios::trunc);seed<<catalogRow;}
+        assert(shipped.Load()&&shipped.Providers()[0].bundled);
+        assert(shipped.ImportProvider(shipped.Providers()[0],catalogRow,providerError));
+        assert(!shipped.Providers()[0].bundled&&shipped.Providers()[0].cached);
+        {std::ofstream badCache(isolated/"UserFiles/StoreCatalogs/test.tsv",std::ios::app);badCache<<"x";}
+        assert(shipped.Load()&&shipped.Providers()[0].bundled);
+        assert(shipped.DetachProvider(shipped.Providers()[0],providerError));
+        assert(shipped.Providers().empty()&&shipped.Items().empty());
+        assert(fs::exists(isolated/"StoreCatalogs/test.tsv"));
+        // Without a user import, a deliberate review restores the packaged catalog.
+        assert(shipped.PreviewProviders(review,ticket,providerError)&&review.size()==1);
+        assert(shipped.ConfirmProviders(ticket,providerError)&&shipped.Providers()[0].bundled);
+        {std::ofstream config(isolated/"UserFiles/StoreCatalogs/providers-config.tsv");
+         config<<"test\tChanged pin\thttps://example.org/catalog.tsv\t"<<catalogRow.size()<<"\t"<<std::string(64,'a')<<"\n";}
+        assert(shipped.Load()&&!shipped.Providers()[0].cached&&shipped.Items().empty());
+        // An invalid explicitly supplied import must not silently restore the factory catalog.
+        {std::ofstream invalid(isolated/"UserFiles/StoreCatalogs/providers-import.tsv");invalid<<"invalid";}
+        assert(!shipped.PreviewProviders(review,ticket,providerError));
+    }
+    // Durable history including local destination, paused, failed and verified.
+    std::vector<StoreDownloadHistory::Entry> attempts={{"Demo","",true,"verified"},{"Demo","hdd",false,"paused"},{"Offline","",false,"failed"}},loaded;
+    assert(StoreDownloadHistory::Save(base,attempts));
+    assert(StoreDownloadHistory::Load(base,loaded)&&loaded.size()==3&&loaded[1].status=="paused"&&loaded[2].name=="Offline");
+    assert(!StoreDownloadHistory::Save(base,{{"bad\nline","",false,"failed"}}));
+    {std::ofstream corrupt(StoreDownloadHistory::Path(base),std::ios::app);corrupt<<"bad\n";}
+    assert(!StoreDownloadHistory::Load(base,loaded)&&loaded.empty());
+
 #if defined(__linux__)
     // A release must be official and explicitly enabled; online approval is
     // separate from the manual manifest and durable across UI reload/backup.

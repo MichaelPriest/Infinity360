@@ -808,8 +808,8 @@ int main(){
                         const auto held=downloadNav.Buttons(pad.buttons,pad.thumb_lx,pad.thumb_ly);
                         const auto pressed=downloadNav.Edges(held,previousDownloadButtons,static_cast<uint32_t>(TransferRate::Now()),xsdk_system_ui_open()||XamIsUIActive());
                         if(pressed&(INPUT_GAMEPAD_B|INPUT_GAMEPAD_BACK))return false;
-                        for(unsigned k=0;k<10;++k)if(pressed&keys[k]){
-                            menu.BrowseDownload(downloadView,static_cast<ConsoleHome::Key>(k));
+                        for(unsigned k=0;k<sizeof keys/sizeof keys[0];++k)if(pressed&keys[k]){
+                            menu.ManageActiveDownload(downloadView,static_cast<ConsoleHome::Key>(k),pending);
                             viewChanged=true;
                         }
                     }else downloadNav.Suppress();

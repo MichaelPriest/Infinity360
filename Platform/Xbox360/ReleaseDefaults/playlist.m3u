@@ -5,3 +5,11 @@ https://stream3.camara.gov.br/tv1/manifest.m3u8
 https://tv.senado.leg.br/hls/tv-senado.m3u8
 #EXTINF:-1 tvg-id="TVBrasil.br" group-title="TV Pública",TV Brasil
 https://tvbrasil-stream.ebc.com.br/index.m3u8
+#EXTINF:-1 tvg-id="CanalGov.br" group-title="TV Pública",Canal Gov (EBC)
+https://canalgov-stream.ebc.com.br/index.m3u8
+#EXTINF:-1 tvg-id="CanalEducacao.br" group-title="TV Pública",Canal Educação (EBC)
+https://canaleducacao-stream.ebc.com.br/index.m3u8
+#EXTINF:-1 tvg-id="Folketinget.dk" group-title="Legislativo internacional",Folketinget (Dinamarca)
+https://cdnapi.kaltura.com/p/2158211/sp/327418300/playManifest/entryId/1_24gfa7qq/protocol/https/format/applehttp/a.m3u8
+#EXTINF:-1 tvg-id="ParliamentTV.nz" group-title="Legislativo internacional",Parliament TV (Nova Zelândia)
+https://ptvlive.kordia.net.nz/out/v1/daf20b9a9ec5449dadd734e50ce52b74/index.m3u8

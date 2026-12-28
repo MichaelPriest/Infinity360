@@ -23,6 +23,7 @@
 #endif
 #include "TrainerCatalog.h"
 #include "StoreCatalog.h"
+#include "StoreDownloadHistory.h"
 #include "UnityCatalog.h"
 #include "ContentBackup.h"
 #include "ContentInstall.h"
@@ -39,6 +40,7 @@
 #include "SocialProfile.h"
 #include "ProfilePrivileges.h"
 #include "AvatarPreview.h"
+#include "AvatarLocal3D.h"
 #include "AvatarManifest.h"
 #include "FriendRoster.h"
 #include "SystemTelemetry.h"
@@ -210,8 +212,9 @@ public:
     bool TakeDiscSystemExit();
     void DiscInstallResult(const std::string& message,bool success);
     void StoreInstallResult(const std::string& message,bool success);
-    struct DownloadView {unsigned tab=0;size_t row=0;std::vector<size_t> library;};
-    void BrowseDownload(DownloadView& view,Key key)const;
+    struct DownloadView {unsigned tab=0;size_t row=0;std::vector<size_t> library;std::string notice;};
+    void BrowseDownload(DownloadView& view,Key key);
+    void ManageActiveDownload(DownloadView& view,Key key,const StoreItem& active);
     void DrawDownload(HomeCanvas&,const DownloadView&,const StoreItem&,unsigned long long,unsigned long long,const std::string&)const;
     void NativeStoreResult(const std::string& message,bool success);
     bool TransferRunning() const { return transfer_.Status()==FileTransfer::Running || !copyQueue_.empty(); }
@@ -235,6 +238,13 @@ private:
     int socialGuideRow_=0;
     bool friendGuideOpen_=false,friendRosterPending_=false;
     bool avatarGuideOpen_=false,avatarBodyPending_=false;
+    InfinityAvatar3D::Style localAvatar_,localAvatarDraft_;
+    mutable std::vector<unsigned char> localAvatarPixels_;
+    bool localAvatarEditing_=false;
+    unsigned localAvatarField_=0,localAvatarFrame_=0;
+    int localAvatarRotation_=0;
+    std::uint64_t localAvatarAt_=0;
+    bool DrawLocalAvatar(HomeCanvas&,int,int,int,int)const;
     InfinitySocial::ProfileArt profileArt_=InfinitySocial::ProfileArt::Avatar;
     bool communicationGuideOpen_=false;
     bool privilegeGuideOpen_=false,privilegePending_=false;
@@ -303,6 +313,8 @@ private:
     void DrawTransfers(HomeCanvas& c) const;
     bool storeDownloads_;
     int storeDownloadRow_;
+    unsigned storeDownloadFilter_=0;
+    std::vector<size_t> downloadHistoryRows_;
     void DrawStoreDownloads(HomeCanvas& c) const;
     void RebuildStoreDownloads();
     StoreDownloads downloadList_;
@@ -471,8 +483,14 @@ private:
     bool storeInstallPending_=false;
     bool storeProviders_=false,providerPending_=false;
     int providerRow_=0;
+    std::string providerTicket_;
+    size_t providerReviewRow_=0;
+    std::vector<StoreProvider> providerReview_;
+    StoreProvider providerDetach_;
+    bool providerDetachPending_=false;
     std::string storeSource_="*";
-    bool storeDownloadableOnly_=false,storeSearchOpen_=false;
+    unsigned storeFilter_=0;
+    bool storeSearchOpen_=false;
     int storeSearchCursor_=0;
     std::string storeSearchTerm_,storeSearchDraft_;
     void DrawStoreSearch(HomeCanvas& c)const;
@@ -487,8 +505,8 @@ private:
     bool StartNativeStore(const StoreItem& item);
     bool NextNativeStore();
     StoreItem nativeStoreItem_;
-    struct RemoteStoreResult {std::string name,storage; bool success;};
-    std::vector<RemoteStoreResult> remoteStoreHistory_;
+    std::vector<StoreDownloadHistory::Entry> remoteStoreHistory_;
+    bool downloadHistoryValid_=true;
     void DrawStore(HomeCanvas& c) const;
     bool importPreview_;
     std::vector<std::string> importFavorites_, importHistory_;

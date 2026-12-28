@@ -1,0 +1,4 @@
+# Official release asset metadata reviewed 2026-12-28; package is not embedded.
+# id category name version bytes sha256 HTTPS rights (TAB)
+# 951261/X-Store / 0.2.15
+app	app	X-Store Beta	0.2.15	3477815	dca58fb1d4142eb59de44cd890bce2d0b7f0bc0778c1f926f350784a6c3e4fb2	https://github.com/951261/X-Store/releases/download/0.2.15/X-store-0.2.15-beta.zip	AGPL-3.0 | somente aplicativo oficial; sem catalogo comercial

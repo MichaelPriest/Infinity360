@@ -1,0 +1,8 @@
+# Official release asset metadata reviewed 2026-12-28; package is not embedded.
+# id category name version bytes sha256 HTTPS rights (TAB)
+# danibiker/Salvia / v1.1.3
+salvia	emulator	Salvia 360	1.1.3	222690138	f787e2a8f711d20e4289caf48b9df6896948a1dff7f79d35a52f5cd5fbc8f3a4	https://github.com/danibiker/Salvia/releases/download/v1.1.3/Salvia-360.zip	AGPL-3.0 | Xbox 360 | ROMs e BIOS proprias
+# ZenithUzu/AdvanXe360 / AdvanXe360v1.0.0
+advanxe	emulator	AdvanXe360	1.0.0	6983086	f463265232309e23e27438bab8ec15a7dfa7a7c408f2c0a33440e195d3b50d56	https://github.com/ZenithUzu/AdvanXe360/releases/download/AdvanXe360v1.0.0/AdvanXe360-v1.0.0.zip	GPL-2.0 | Xbox 360 | ROMs proprias
+# lukegoblin/360Central / 0.0.18
+360central	app	360Central	0.0.18	1808041	8a0ab3431a3829443eca7b4cc8f2b4758711e098c7abc736fd091f3d9e35984f	https://github.com/lukegoblin/360Central/releases/download/0.0.18/360Central-Xbox360.zip	Distribuicao oficial | variante Xbox 360; confira README
