@@ -2,7 +2,9 @@
 
 ![INFINITY 360](Platform/Xbox360/Assets/infinity-header.png)
 
-**Dashboard open-source para Xbox 360 · V0.3.100 Alpha**
+**Dashboard open-source para Xbox 360 · V0.3.101 Alpha**
+
+Na primeira instalação desta revisão, extraia o ZIP Xbox360 em uma pasta separada e abra o `default.xex` manualmente. O instalador interno das revisões anteriores pode recusar o identificador XEX da dashboard integrada. A partir da 0.3.101, a validação aceita os identificadores exclusivos da dashboard (preview e FFmpeg), mantendo o bloqueio das demais variantes.
 
 **Controle** — L3 abre o Guide e BACK mostra as opções da tela. A seleciona e B fecha. L3+R3 captura a tela no XSDK. Para assumir a navegação com outro controle, solte o anterior e use o direcional, o analógico esquerdo ou L3 no novo controle. A troca cancela confirmações pendentes. No IPTV, L3 abre o Guide de consulta e START abre a lista de canais quando disponível ou alterna os controles da reprodução.
 

@@ -1,5 +1,11 @@
 # Histórico de versões — INFINITY 360
 
+## V0.3.101 Alpha — compatibilidade do atualizador com FFmpeg integrado
+
+- Corrige a rejeição do Title ID 494E4635 da distribuição com FFmpeg. A verificação também mantém a compatibilidade com o preview 494E4633, recusa outros executáveis e conserva as verificações do pacote, manifesto, versão e commit.
+- A compilação integrada testa o pacote efetivamente produzido com o instalador nativo portável, incluindo preservação de preferências e recusa de conteúdo alterado, antes de publicar a pré-release.
+- Migração a partir das versões anteriores: instale o ZIP completo em uma pasta separada e abra manualmente. O instalador antigo pode recusar o XEX integrado. A versão Android permanece 0.23.0 Alpha.
+
 ## V0.3.100 Alpha — biblioteca, downloads e Remote 0.23.0 Alpha
 
 - A biblioteca encontra títulos por várias palavras, com ou sem acentos. A busca de canais inclui o grupo e a da loja inclui categoria, ID e fonte. Jogos ocultos e suas capas ficam fora da consulta remota.

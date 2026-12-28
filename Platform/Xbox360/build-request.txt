@@ -1,5 +1,6 @@
-INFINITY 360 V0.3.100 Alpha + Remote 0.23.0 Alpha
-Requested: 2026-12-27
-Baseline: 4c77572d7067156042d65636238d1e80e250b6b5
+INFINITY 360 V0.3.101 Alpha + Remote 0.23.0 Alpha
+Requested: 2026-12-28
+Baseline: a68328f95b01b6a4883476b2843da3a7014eab4f
+Fix the integrated dashboard Title ID check and verify the actual update package.
 Build and publish the unified prerelease on main after all gates pass.
 Standard XSDK with FFmpeg, Android debug APK, update package and matching sources.

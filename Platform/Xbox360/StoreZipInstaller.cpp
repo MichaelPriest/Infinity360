@@ -179,7 +179,10 @@ bool dashboardIdentity(const std::string& folder,const StoreItem& item,const std
     std::ifstream xex(FileWorkspace::Join(folder,"default.xex").c_str(),std::ios::binary);
     if(!XexLaunchCheck::Header(xex))return reject("default.xex invalido.");
     XboxExecutionInfo info{};
-    if(!ContentCatalog::ReadExecutionInfo(FileWorkspace::Join(folder,"default.xex"),info)||info.titleId!=0x494E4633u)
+    // The standalone preview and the distributed FFmpeg-integrated dashboard
+    // have distinct title IDs. Keep diagnostic and hardware-only IDs excluded.
+    if(!ContentCatalog::ReadExecutionInfo(FileWorkspace::Join(folder,"default.xex"),info)||
+       (info.titleId!=0x494E4633u&&info.titleId!=0x494E4635u))
         return reject("Title ID da dashboard divergente.");
     if(nodes.count("version.txt")!=nodes.count("build-commit.txt")||(requireMetadata&&!nodes.count("version.txt")))
         return reject("Metadados de versao/commit incompletos.");

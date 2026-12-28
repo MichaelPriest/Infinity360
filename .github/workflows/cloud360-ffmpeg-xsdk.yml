@@ -156,6 +156,16 @@ jobs:
             --ffbuild "$RUNNER_TEMP/ffmpeg-build" --sdk "$HOME/xsdk" --toolchain "$HOME/xsdk-gcc" \
             --tls "$HOME/mbedtls-xenon" --curl "$HOME/curl-xenon" --miniz "$HOME/infinity-miniz" --repo "$GITHUB_WORKSPACE" \
             --stage "$RUNNER_TEMP/Infinity360-IPTV-FFmpeg-${{ steps.version.outputs.version }}-candidate"
+      - name: Install and verify the real unified update package on the host
+        if: env.SDK_VALIDATION == 'OFF'
+        run: |
+          set -euo pipefail
+          cmake -S . -B "$RUNNER_TEMP/update-host" -DCMAKE_BUILD_TYPE=Debug -DINFINITY_MINIZ_DIR="$HOME/infinity-miniz"
+          cmake --build "$RUNNER_TEMP/update-host" --parallel 2 --target store_zip_probe
+          v="${{ steps.version.outputs.version }}"
+          python3 Tests/RealUpdatePackageTest.py "$RUNNER_TEMP/update-host/store_zip_probe" \
+            "$RUNNER_TEMP/Infinity360-$v-Xbox360.zip" "$RUNNER_TEMP/Infinity360-Update-XSDK-$v.pkg" \
+            "$RUNNER_TEMP/infinity360-update.tsv"
       - uses: actions/upload-artifact@v4
         with:
           name: Infinity360-IPTV-FFmpeg-${{ steps.version.outputs.version }}-candidate
@@ -263,4 +273,4 @@ jobs:
           PY
           tag="unified-v${VERSION}-${GITHUB_SHA:0:12}"
           if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
-          gh release create "$tag" "Infinity360-$VERSION-Xbox360.zip" "Infinity360-$VERSION-Xbox360.zip.sha256" "Infinity360-IPTV-FFmpeg-$VERSION-candidate.zip" "Infinity360-Update-XSDK-$VERSION.pkg" infinity360-update.tsv Infinity360-Remote-debug.apk Infinity360-Remote-debug.apk.sha256 --target "$GITHUB_SHA" --title "INFINITY 360 V$VERSION — FFmpeg integrado" --prerelease --latest=false --notes "Instalação: ZIP Xbox360, extrair em pasta separada e executar default.xex. O ZIP candidate contém materiais LGPL correspondentes e diagnósticos, não é necessário para instalar. Atualizacao manual pela dash: pacote .pkg e manifesto infinity360-update.tsv da mesma build. APK Android de teste (assinatura debug), inclui controle remoto, loja, downloads e FTP. Hardware ainda não homologado. Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh release create "$tag" "Infinity360-$VERSION-Xbox360.zip" "Infinity360-$VERSION-Xbox360.zip.sha256" "Infinity360-IPTV-FFmpeg-$VERSION-candidate.zip" "Infinity360-Update-XSDK-$VERSION.pkg" infinity360-update.tsv Infinity360-Remote-debug.apk Infinity360-Remote-debug.apk.sha256 --target "$GITHUB_SHA" --title "INFINITY 360 V$VERSION — FFmpeg integrado" --prerelease --latest=false --notes "Instalação: ZIP Xbox360, extrair em pasta separada e executar default.xex. Para migrar a partir de uma versão anterior à 0.3.101, use o ZIP completo: o instalador antigo pode recusar o Title ID da dashboard integrada. O ZIP candidate contém materiais LGPL correspondentes e diagnósticos, não é necessário para instalar. Atualizacao manual pela dash: pacote .pkg e manifesto infinity360-update.tsv da mesma build. APK Android de teste (assinatura debug), inclui controle remoto, loja, downloads e FTP. Hardware ainda não homologado. Build: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

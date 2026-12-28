@@ -79,6 +79,10 @@ struct.pack_into(">I",candidate,76,0x494E4633)
 atlas=bytearray(18);atlas[2]=10;atlas[16]=32
 entries=[("default.xex",candidate),("home.tga",atlas),("cacert.pem",b"x"*1024),("MenuPreview/infinity-preview.txt",b"INFINITY360-XSDK-PREVIEW\n"),("MenuPreview/UserFiles/",b"")]
 candidate_case(entries,"ok")
+for title_id in (0x494E4635,0x494E4634,0x494E4637,0x494E4638,0x12345678):
+    variant=bytearray(candidate)
+    struct.pack_into(">I",variant,76,title_id)
+    candidate_case([("default.xex",variant)]+entries[1:],"ok" if title_id==0x494E4635 else "fail")
 candidate_case(entries,enabled=False)
 candidate_case(entries[:-3])
 candidate_case(entries+[("MenuPreview/enable-file-writes.txt",b"ENABLE-FILE-WRITES\n")])
@@ -96,6 +100,7 @@ with tempfile.TemporaryDirectory() as td:
     commit="0123456789abcdef0123456789abcdef01234567"
     version="0.3.97"
     current=bytearray(candidate)
+    struct.pack_into(">I",current,76,0x494E4635)
     current[4096:]=random.Random(360).randbytes(len(current)-4096)
     full=root/"unified.zip"
     with zipfile.ZipFile(full,"w") as archive:
