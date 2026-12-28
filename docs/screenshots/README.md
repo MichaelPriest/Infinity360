@@ -4,7 +4,7 @@
 
 <!-- NATIVE-GALLERY-BEGIN -->
 
-**113 capturas nativas** — commit [13286fb21d54](https://github.com/MichaelPriest/Infinity360/commit/13286fb21d549a2333a7c4d583caf90c47713e55).
+**130 capturas nativas** — commit [a68328f95b01](https://github.com/MichaelPriest/Infinity360/commit/a68328f95b01b6a4883476b2843da3a7014eab4f).
 
 As legendas descrevem o conteúdo exibido e o modo de acesso. As capturas usam dados de teste; diagnósticos, perfis e integrações indisponíveis não demonstram funcionamento físico.
 
@@ -29,6 +29,8 @@ As legendas descrevem o conteúdo exibido e o modo de acesso. As capturas usam d
 
 | Tela | Tela |
 | --- | --- |
+| ![Biblioteca em grade com categorias e capa selecionada](119-biblioteca.png) | ![Mudança de foco na grade de jogos pelo direcional](120-biblioteca-foco.png) |
+| **Biblioteca em grade com categorias e capa selecionada** | **Mudança de foco na grade de jogos pelo direcional** |
 | ![Biblioteca — visualização em lista](02-biblioteca.png) | ![Biblioteca — visualização em grade](63-biblioteca-grade.png) |
 | **Biblioteca — visualização em lista** | **Biblioteca — visualização em grade** |
 | ![Biblioteca — foco nos filtros de categorias](64-biblioteca-filtros.png) | ![Scripts Lua — seleção de legendas em Sistema > Plugins > R3](79-scripts-legendas.png) |
@@ -75,8 +77,10 @@ As legendas descrevem o conteúdo exibido e o modo de acesso. As capturas usam d
 | **Plugins residentes — leitura do launch.ini (DashLaunch)** | **Plugins locais — gerenciamento dos atalhos** |
 | ![Notificações — histórico completo de eventos](23-eventos.png) | ![Notificações — filtro Não lidas](38-notificacoes-pendentes.png) |
 | **Notificações — histórico completo de eventos** | **Notificações — filtro Não lidas** |
-| ![Notificações — filtro Atenção](39-notificacoes-alertas.png) |  |
-| **Notificações — filtro Atenção** |  |
+| ![Notificações — filtro Atenção](39-notificacoes-alertas.png) | ![Biblioteca durante uma transferência](116-download-biblioteca.png) |
+| **Notificações — filtro Atenção** | **Biblioteca durante uma transferência** |
+| ![Fila nativa durante um download da loja](117-download-fila.png) | ![Progresso e velocidade da transferência](118-download.png) |
+| **Fila nativa durante um download da loja** | **Progresso e velocidade da transferência** |
 
 ### Rede e diagnóstico
 
@@ -116,6 +120,8 @@ As legendas descrevem o conteúdo exibido e o modo de acesso. As capturas usam d
 | **Configurações do console — tema Ciano** | **Configurações do console — tema Grafite** |
 | ![Configurações do console — idioma inglês](36-english.png) | ![Configurações do console — idioma espanhol](37-espanol.png) |
 | **Configurações do console — idioma inglês** | **Configurações do console — idioma espanhol** |
+| ![Tela inicial com o tema azul](114-tema-1.png) | ![Tela inicial com o tema violeta](115-tema-3.png) |
+| **Tela inicial com o tema azul** | **Tela inicial com o tema violeta** |
 
 ### Layouts da Home
 
@@ -142,8 +148,8 @@ As legendas descrevem o conteúdo exibido e o modo de acesso. As capturas usam d
 | **Editor de configurações — Âmbar** | **Editor de configurações — Violeta** |
 | ![Editor de configurações — Vermelho](86-config-tema-4.png) | ![Editor de configurações — Ciano](87-config-tema-5.png) |
 | **Editor de configurações — Vermelho** | **Editor de configurações — Ciano** |
-| ![Editor de configurações — Grafite](88-config-tema-6.png) |  |
-| **Editor de configurações — Grafite** |  |
+| ![Editor de configurações — Grafite](88-config-tema-6.png) | ![Editor de configurações — Infinity Definitive](89-config-tema-7.png) |
+| **Editor de configurações — Grafite** | **Editor de configurações — Infinity Definitive** |
 
 ### Sistema — painéis modernos
 
@@ -154,7 +160,7 @@ As legendas descrevem o conteúdo exibido e o modo de acesso. As capturas usam d
 | ![Scripts Lua — categorias e scripts locais](91-lua-moderno.png) | ![Perfis — avatar e controles conectados](92-perfis-moderno.png) |
 | **Scripts Lua — categorias e scripts locais** | **Perfis — avatar e controles conectados** |
 
-### Navegacao contextual
+### Navegação contextual
 
 | Tela | Tela |
 | --- | --- |
@@ -202,6 +208,21 @@ As legendas descrevem o conteúdo exibido e o modo de acesso. As capturas usam d
 | **Vidro leve** | **Vidro equilibrado** |
 | ![Vidro denso](112-vidro-denso.png) | ![Modo opaco opcional](113-vidro-opaco.png) |
 | **Vidro denso** | **Modo opaco opcional** |
+
+### Preferências, recursos e controles
+
+| Tela | Tela |
+| --- | --- |
+| ![Preferências de aparência](111-aparencia.png) | ![Recursos do console](112-recursos.png) |
+| **Preferências de aparência** | **Recursos do console** |
+| ![Recursos de rede](113-recursos-rede.png) | ![Navegação pelas categorias de configurações](121-categorias-config.png) |
+| **Recursos de rede** | **Navegação pelas categorias de configurações** |
+| ![Navegação pelas categorias de recursos](122-categorias-recursos.png) | ![Configurações do controle](123-controles.png) |
+| **Navegação pelas categorias de recursos** | **Configurações do controle** |
+| ![Teste dos botões do controle](124-teste-controle.png) | ![Teste do direcional](125-teste-direcional.png) |
+| **Teste dos botões do controle** | **Teste do direcional** |
+| ![Resumo do teste do controle](126-resumo-controle.png) |  |
+| **Resumo do teste do controle** |  |
 
 
 <!-- NATIVE-GALLERY-END -->
