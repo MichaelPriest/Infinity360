@@ -4,7 +4,7 @@ Esta galeria contém somente imagens obtidas do APK em execução no emulador An
 
 <!-- ANDROID-GALLERY-BEGIN -->
 
-**Capturas reais do APK no emulador Android** — [commit f138ba305399](https://github.com/MichaelPriest/Infinity360/commit/f138ba3053994203a1bfee35c09a63483c35df37).
+**Capturas reais do APK no emulador Android** — [commit a68328f95b01](https://github.com/MichaelPriest/Infinity360/commit/a68328f95b01b6a4883476b2843da3a7014eab4f).
 Console desconectado; sem dados ou credenciais reais. Não representa homologação física.
 
 | Tela | Tela |
