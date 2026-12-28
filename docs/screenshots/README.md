@@ -4,7 +4,7 @@
 
 <!-- NATIVE-GALLERY-BEGIN -->
 
-**130 capturas nativas** — commit [a68328f95b01](https://github.com/MichaelPriest/Infinity360/commit/a68328f95b01b6a4883476b2843da3a7014eab4f).
+**130 capturas nativas** — commit [db945051f978](https://github.com/MichaelPriest/Infinity360/commit/db945051f978f98484e0faadcc84dd868fe9e98f).
 
 As legendas descrevem o conteúdo exibido e o modo de acesso. As capturas usam dados de teste; diagnósticos, perfis e integrações indisponíveis não demonstram funcionamento físico.
 
