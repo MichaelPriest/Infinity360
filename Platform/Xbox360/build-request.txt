@@ -1,6 +1,7 @@
 INFINITY 360 V0.3.103 Alpha + Remote 0.24.0 Alpha
 Requested: 2026-12-28
-Baseline: 559cfa57c7387d41e37aafcbbb255be5c81cfbc8
+Baseline: d0ffef2ced196259aaef7024e6c5dee7cce6ac67
+Retry: fix SHA-256 function shadowing during the candidate packaging step; run host packaging regression before XSDK compilation.
 Build Store, download center, original 3D avatar and verified default catalogs.
 Generate the unified XSDK FFmpeg XEX, APK, update package and corresponding sources.
 Publish the unified prerelease on main only after all verification gates pass.

@@ -209,9 +209,9 @@ def main():
         assert b"#EXTINF:" in z.read("MenuPreview/playlist.m3u")
         for line in z.read("MenuPreview/infinity360-providers.tsv").decode("utf-8").splitlines():
             if line and not line.startswith("#"):
-                provider,_,_,size,digest=line.split("\t")
+                provider,_,_,size,expected_sha256=line.split("\t")
                 data=z.read("MenuPreview/StoreCatalogs/"+provider+".tsv")
-                assert len(data)==int(size) and hashlib.sha256(data).hexdigest()==digest
+                assert len(data)==int(size) and hashlib.sha256(data).hexdigest()==expected_sha256
         assert "MenuPreview/IPTV-FONTES.txt" in z.namelist()
         for script in ("Dispositivo.lua", "Tipo.lua", "Title-ID.lua", "Versao.lua"):
             assert z.read(f"MenuPreview/Scripts/Subtitles/{script}") == (preview/subtitle_dir/script).read_bytes()
